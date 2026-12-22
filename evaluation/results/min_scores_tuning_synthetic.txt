@@ -1,0 +1,45 @@
+Tuning on the SYNTHETIC sample video only (video 2), top 5 clips per search
+
+Text queries (synthetic_tuning.csv):
+  a red ball                                   answer 15-30 s     top 15-30 s, score 0.1468          right
+  a round red shape                            answer 15-30 s     top 15-30 s, score 0.1621          right
+  red dot on a grey wall                       answer 15-30 s     top 15-30 s, score 0.2119          right
+  a blue box                                   answer 30-45 s     top 30-45 s, score 0.1291          right
+  a square painted blue                        answer 30-45 s     top 30-45 s, score 0.1630          right
+  blue rectangle next to a door                answer 30-45 s     top 30-45 s, score 0.1974          right
+  a green pyramid shape                        answer 45-60 s     top 45-60 s, score 0.1552          right
+  green arrow pointing up                      answer 45-60 s     top 45-60 s, score 0.1120          right
+  a three-sided green shape                    answer 45-60 s     top 45-60 s, score 0.1625          right
+  a sign that says stop                        answer 60-75 s     top 60-75 s, score 0.1807          right
+  the text STOP                                answer 60-75 s     top 60-75 s, score 0.1532          right
+  a word written on the wall                   answer 60-75 s     top 60-85 s, score 0.1148          right
+  a person walking across the room             answer 120-140 s   top 95-125 s, score 0.1175         right
+  a tiny figure on the floor                   answer 120-140 s   top 105-135 s, score 0.1174        right
+  someone walking                              answer 120-140 s   top 105-135 s, score 0.0927        right
+  a dog running on grass                       no answer          top 105-135 s, score 0.0413        WRONG: a clip is shown
+  a red car                                    no answer          top 15-30 s, score 0.0715          WRONG: a clip is shown
+  people sitting at a table                    no answer          top 0-30 s, score 0.0380           WRONG: a clip is shown
+  a laptop on a desk                           no answer          top 115-145 s, score 0.0456        WRONG: a clip is shown
+  snow falling                                 no answer          top 85-115 s, score 0.0716         WRONG: a clip is shown
+
+Photos:
+  new drawing: red_circle                      answer 15-30 s     top 15-30 s, score 0.7974          right
+  new drawing: blue_square                     answer 30-45 s     top 30-45 s, score 0.7905          right
+  new drawing: green_triangle                  answer 45-60 s     top 45-60 s, score 0.8022          right
+  new drawing: stop_word                       answer 60-75 s     top 60-75 s, score 0.8283          right
+  new drawing: small_moving_object             answer 120-140 s   top 105-135 s, score 0.8736        right
+  changed frame: red_circle                    answer 15-30 s     top 15-30 s, score 0.8642          right
+  changed frame: blue_square                   answer 30-45 s     top 30-45 s, score 0.8848          right
+  changed frame: green_triangle                answer 45-60 s     top 45-60 s, score 0.9029          right
+  changed frame: stop_word                     answer 60-75 s     top 60-75 s, score 0.9044          right
+  changed frame: small_moving_object           answer 120-140 s   top 0-15 s, score 0.8967           top clip wrong, right one in top 5
+  absent: yellow star                          no answer          top 45-75 s, score 0.6467          WRONG: a clip is shown
+  absent: random noise                         no answer          top 0-30 s, score 0.6928           WRONG: a clip is shown
+
+  text: with an answer 15: top clip right and shown 15, right clip in top 5 15, 'No good match' wrongly 0
+  text: without an answer 5: 'No good match' 0
+  photos: with an answer 10: top clip right and shown 9, right clip in top 5 10, 'No good match' wrongly 0
+  photos: without an answer 2: 'No good match' 0
+
+Chosen min-text-score:  0.082   (20 of 20 right decisions (answered and right: 15, without answer: 5); lowest kept 0.0927, highest absent 0.0716)
+Chosen min-image-score: 0.742   (11 of 11 right decisions (answered and right: 9, without answer: 2); lowest kept 0.7905, highest absent 0.6928)

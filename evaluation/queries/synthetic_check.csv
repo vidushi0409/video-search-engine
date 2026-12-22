@@ -1,0 +1,16 @@
+query_id,query_text,start_sec,end_sec
+1,a red disc,15,30
+2,something round and red,15,30
+3,a blue cube,30,45
+4,blue square shape,30,45
+5,a green shape with three corners,45,60
+6,green geometric shape,45,60
+7,the word stop in capital letters,60,75
+8,a stop sign,60,75
+9,a small black figure moving,120,140
+10,a man walking slowly,120,140
+11,a cat sleeping,,
+12,a bicycle,,
+13,a blue sky with clouds,,
+14,a crowd of people,,
+15,an orange,,

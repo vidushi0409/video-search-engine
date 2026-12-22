@@ -1001,3 +1001,49 @@ on, and use it to revise.
 
 ---
 
+### Steps 4.2 and 4.3 (reduced): minimum scores, and the README
+
+- **What it adds:** the two minimum scores that decide when the app says "No good match found",
+  chosen on tuning queries and checked once on separate queries; and `README.md`, the repository's
+  front page. Reduced by decision: no real footage, no CLIP comparison, no demo video.
+- **Why the project needs it:** with both minimums at 0.0, every search returned clips, even
+  "an elephant". And a repository without a README tells nobody what it is or how to run it.
+- **How it works, with an example (real run on the synthetic video):**
+  1. Two query files were written first, before any search: 20 tuning queries (15 with an answer,
+     5 without) and 15 check queries (10 + 5), in new wording.
+  2. With both minimums at 0.0, every tuning query returned its best clip. "someone walking" scored
+     0.0927 and was right; "snow falling" scored 0.0716 with nothing to find.
+  3. The rule, fixed in advance, took the value between them with the most right decisions:
+     **0.082** for text. For photos the same rule gave **0.742**.
+  4. With those values set, the check set ran once: "a man walking slowly" (0.1012) is shown,
+     "a cat sleeping" gets "No good match". A plain sky picture (0.767) still got a clip: photo
+     scores of plain pictures are too close to real matches. It was reported, not re-tuned.
+- **Main files:**
+  - `evaluation/queries/`: the two query sets and how they were made.
+  - `evaluation/tune_min_scores.py`: `--mode tune` chooses, `--mode check` runs the check once.
+  - `backend/src/main/resources/application.yml`: the two chosen values.
+  - `README.md`, `docs/images/`: front page with diagram, setup, tests, results and limitations.
+- **The most important code:**
+  ```python
+  best = max(candidates, key=lambda t: (right(t), room(t)))
+  ```
+  - `candidates` are the midpoints between neighbouring scores; `right(t)` counts right decisions
+    (right answers kept, absent queries refused); `room(t)` is the distance to the nearest score, so
+    among equally good values the one in the middle of the widest gap wins.
+- **New terms:**
+  - *Threshold:* the cut-off score below which the app says "No good match".
+  - *Tuning set vs check (test) set:* settings are chosen on one set and measured on another, so
+    the reported number is not flattered by the choice.
+  - *Overfitting:* settings that fit the queries they were chosen on better than new ones.
+- **Why this way, and what else was possible:** a rule written before seeing results, and a check
+  set used once, keep the numbers honest even on a small synthetic set. The alternative, choosing
+  the threshold by looking at the scores, would fit these queries and say little about new ones.
+  The full alternative is the planned evaluation on real footage, kept as future work.
+- **Interview questions and answers:**
+  - *How did you choose the "No good match" threshold?* On separate tuning queries, with a rule
+    fixed in advance, then checked once on queries it was not chosen on.
+  - *What does your evaluation not show?* Accuracy on real video: all numbers come from a synthetic
+    video, and the photo threshold already failed on one plain picture.
+
+---
+

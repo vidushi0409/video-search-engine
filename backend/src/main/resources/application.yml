@@ -38,8 +38,8 @@ app:
   chunk-seconds: 60                        # 10 to 119 (the AI service accepts up to 120 s)
   max-upload-bytes: 1073741824             # 1 GB
   search:
-    min-text-score: 0.0                    # chosen later with the tuning queries
-    min-image-score: 0.0                   # photo scores are on a different scale
+    min-text-score: 0.082                  # chosen on synthetic tuning queries (evaluation/results/min_scores_tuning_synthetic.txt)
+    min-image-score: 0.742                 # photos score far higher (0.65-0.90); same tuning run
     clip-margin: 0.03
     clip-gap-seconds: 3
     clip-max-seconds: 30

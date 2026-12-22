@@ -533,8 +533,8 @@ LIMIT 200;
       embedding-model: hf-hub:timm/ViT-B-16-SigLIP2   # must match the AI service (10.3)
       chunk-seconds: 60                  # at most 119
       search:
-        min-text-score: 0.0                # choose with the tuning queries
-        min-image-score: 0.0               # photo scores are on a different scale
+        min-text-score: 0.082              # chosen in the reduced step 4.2 (synthetic tuning queries)
+        min-image-score: 0.742             # photo scores are on a different scale
         clip-margin: 0.03
         clip-gap-seconds: 3
         clip-max-seconds: 30
@@ -865,9 +865,25 @@ the Surefire `argLine` (self-attaching is deprecated in new JDKs).
 
 Choose settings with the tuning queries, then run the final measurements once (Section 13).
 
+**Reduced (decided 22 December 2026).** No real footage was recorded, so Section 13 was not run and
+CLIP was not downloaded. Instead, on the synthetic sample video only: new query sets written before any
+search (`evaluation/queries/synthetic_tuning.csv`, 15 with an answer + 5 without;
+`synthetic_check.csv`, 10 + 5, used once). `evaluation/tune_min_scores.py` chose the minimum scores with
+a rule fixed in advance (most right decisions, then the middle of the widest gap):
+`min-text-score` **0.082** (20 of 20 tuning decisions right; lowest right answer 0.0927, highest absent
+0.0716) and `min-image-score` **0.742** (11 of 11; tuning photos of step 3.2). Check set, run once with
+these values: text 10 of 10 top clips right and shown, 5 of 5 absent "No good match"; photos 5 of 5
+right, 2 of 3 absent "No good match" (a plain sky gradient scored 0.767, level with the weakest right
+photo, 0.770). Not re-tuned on the check set. `clip-margin` and the prompt were left unchanged.
+
 #### Step 4.3: README and demo video
 
 README: one-line description, demo video link, diagram, features, tech stack, setup, tests, results table, limitations and future work. Demo video (2–3 minutes): upload with live progress, 3 text searches, 1 photo search, one search with no match, a jump into the video, and the results table.
+
+**Reduced (decided 22 December 2026).** `README.md` written with all parts except the demo video, which
+is replaced by screenshots from the browser check (`docs/images/`). Its results table holds only the
+synthetic-video numbers, each linked to its output file, and says plainly that the real-footage
+evaluation and the CLIP comparison were not done (listed as future work).
 
 **Done when:**
 

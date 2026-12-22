@@ -1,0 +1,34 @@
+Check on the SYNTHETIC sample video only (video 2), top 5 clips per search
+
+Text queries (synthetic_check.csv):
+  a red disc                                   answer 15-30 s     top 15-30 s, score 0.1494          right
+  something round and red                      answer 15-30 s     top 15-30 s, score 0.1451          right
+  a blue cube                                  answer 30-45 s     top 30-45 s, score 0.1521          right
+  blue square shape                            answer 30-45 s     top 30-45 s, score 0.1454          right
+  a green shape with three corners             answer 45-60 s     top 45-60 s, score 0.1466          right
+  green geometric shape                        answer 45-60 s     top 45-60 s, score 0.1304          right
+  the word stop in capital letters             answer 60-75 s     top 60-75 s, score 0.1674          right
+  a stop sign                                  answer 60-75 s     top 60-75 s, score 0.1488          right
+  a small black figure moving                  answer 120-140 s   top 105-135 s, score 0.1427        right
+  a man walking slowly                         answer 120-140 s   top 105-135 s, score 0.1012        right
+  a cat sleeping                               no answer          no clip                            right: No good match
+  a bicycle                                    no answer          no clip                            right: No good match
+  a blue sky with clouds                       no answer          no clip                            right: No good match
+  a crowd of people                            no answer          no clip                            right: No good match
+  an orange                                    no answer          no clip                            right: No good match
+
+Photos:
+  other drawing: red_circle                    answer 15-30 s     top 15-30 s, score 0.8687          right
+  other drawing: blue_square                   answer 30-45 s     top 30-45 s, score 0.8545          right
+  other drawing: green_triangle                answer 45-60 s     top 45-60 s, score 0.8566          right
+  other drawing: stop_word                     answer 60-75 s     top 60-75 s, score 0.8381          right
+  other drawing: small_moving_object           answer 120-140 s   top 120-139 s, score 0.7702        right
+  absent: checkerboard                         no answer          no clip                            right: No good match
+  absent: purple heart                         no answer          no clip                            right: No good match
+  absent: sky                                  no answer          top 75-105 s, score 0.7665         WRONG: a clip is shown
+
+  text: with an answer 10: top clip right and shown 10, right clip in top 5 10, 'No good match' wrongly 0
+  text: without an answer 5: 'No good match' 5
+  photos: with an answer 5: top clip right and shown 5, right clip in top 5 5, 'No good match' wrongly 0
+  photos: without an answer 3: 'No good match' 2
+

@@ -1,0 +1,21 @@
+query_id,query_text,start_sec,end_sec
+1,a red ball,15,30
+2,a round red shape,15,30
+3,red dot on a grey wall,15,30
+4,a blue box,30,45
+5,a square painted blue,30,45
+6,blue rectangle next to a door,30,45
+7,a green pyramid shape,45,60
+8,green arrow pointing up,45,60
+9,a three-sided green shape,45,60
+10,a sign that says stop,60,75
+11,the text STOP,60,75
+12,a word written on the wall,60,75
+13,a person walking across the room,120,140
+14,a tiny figure on the floor,120,140
+15,someone walking,120,140
+16,a dog running on grass,,
+17,a red car,,
+18,people sitting at a table,,
+19,a laptop on a desk,,
+20,snow falling,,

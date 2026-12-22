@@ -124,8 +124,9 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 
 **Week 4: Quality and evaluation**
 - [x] 4.1 Remaining tests and coverage report
-- [ ] 4.2 Tuning, final evaluation, SigLIP 2 vs CLIP
-- [ ] 4.3 README and demo video
+- [x] 4.2 Tuning, final evaluation, SigLIP 2 vs CLIP (reduced: minimum scores tuned on the synthetic video;
+  real-footage evaluation and CLIP comparison not done)
+- [x] 4.3 README and demo video (reduced: README with screenshots, no demo video)
 
 **After version 1:** GitHub Actions, then speech search with Whisper.
 
@@ -258,3 +259,14 @@ Add one dated line for each design change and each measured result.
   stay green, both minimums are 0.0); no storage-folder check fails 4. Mockito now loaded as a Java
   agent (no self-attach warning). Testcontainers not used: tests already run real SQL on
   `videosearch_test`, and there is no Docker.
+- 2026-12-22: **Decision: steps 4.2 and 4.3 reduced** (the user chose this). No real footage, so
+  DESIGN.md section 13 is not run and CLIP is not downloaded; no demo video. Instead: minimum scores
+  tuned on the synthetic video, a README with screenshots, and the real evaluation listed as future
+  work. All of it can be added later without code changes.
+- 2026-12-22: Minimum scores chosen (`evaluation/tune_min_scores.py`, query sets in
+  `evaluation/queries/`, written before any search): `min-text-score` 0.082 (tuning: 20 of 20 right
+  decisions, lowest right 0.0927, highest absent 0.0716), `min-image-score` 0.742 (11 of 11; lowest
+  right 0.7905, highest absent 0.6928). Check set, run once: text 10 of 10 right and shown, 5 of 5
+  absent "No good match"; photos 5 of 5 right, 2 of 3 absent rejected (sky gradient 0.767 vs weakest
+  right photo 0.770). Outputs `min_scores_tuning_synthetic.txt`, `min_scores_check_synthetic.txt`.
+  176 backend tests still pass. `README.md` written (results table: synthetic numbers only).
