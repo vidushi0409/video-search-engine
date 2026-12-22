@@ -113,7 +113,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 **Week 2: Spring Boot core**
 - [x] 2.1 Create the project
 - [x] 2.2 Database schema, entities, repositories
-- [ ] 2.3 Upload and chunked background processing (one test user until 3.3)
+- [x] 2.3 Upload and chunked background processing (one test user until 3.3)
 - [ ] 2.4 Progress, retry and restart recovery
 
 **Week 3: Search, login and pages**
@@ -185,3 +185,13 @@ Add one dated line for each design change and each measured result.
   (`evaluation/results/iterative_scan_check.txt`): filtered search on the index path finds 0 of
   5 frames without `iterative_scan`, 4 of 5 with it; the Java test fails (2 found) if the
   setting is removed. Search result also returns `thumbnail_path`. Job end state is COMPLETED.
+- 2026-12-22: **Model check added** (B/16 and B/32 are both 768-dimensional): `app.embedding-model`
+  is compared with `/health` before preparing and before every chunk. Real run with the backend
+  set to B/32 and Python on B/16: job FAILED before anything was stored, message names both.
+- 2026-12-22: Upload and processing work end to end. Real run on `sample.mp4` (real SigLIP 2
+  service, real database): 3 chunks, 8 + 7 + 22 = **37 frames kept of 150** (same as step 1.3),
+  37 thumbnails, COMPLETED in about 30 s. The real run found a bug the tests missed: Java's
+  HttpClient sends `Upgrade: h2c` and uvicorn dropped the body; fixed with HTTP/1.1, and the
+  fake AI service in the tests now refuses upgrades. 68 backend tests pass. Until 3.3: one test
+  user, open API, `server.address: 127.0.0.1`. The real database keeps videos 1 and 3 FAILED
+  (the h2c bug and the model check) for trying retry in step 2.4.

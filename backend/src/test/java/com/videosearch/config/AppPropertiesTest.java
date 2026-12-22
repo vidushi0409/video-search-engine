@@ -26,6 +26,7 @@ class AppPropertiesTest {
             .withPropertyValues(
                     "app.storage-dir=../storage",
                     "app.ai-service-url=http://127.0.0.1:8000",
+                    "app.embedding-model=hf-hub:timm/ViT-B-16-SigLIP2",
                     "app.chunk-seconds=60",
                     "app.max-upload-bytes=1073741824",
                     "app.search.min-text-score=0.0",
@@ -44,6 +45,7 @@ class AppPropertiesTest {
             AppProperties app = context.getBean(AppProperties.class);
             assertThat(app.chunkSeconds()).isEqualTo(60);
             assertThat(app.aiServiceUrl()).isEqualTo("http://127.0.0.1:8000");
+            assertThat(app.embeddingModel()).isEqualTo("hf-hub:timm/ViT-B-16-SigLIP2");
             assertThat(app.maxUploadBytes()).isEqualTo(1L << 30);
             assertThat(app.search().clipMargin()).isEqualTo(0.03);
             assertThat(app.search().clipMaxSeconds()).isEqualTo(30.0);
@@ -64,6 +66,20 @@ class AppPropertiesTest {
         runner.withPropertyValues("app.ai-service-url=")
                 .run(context -> assertThat(context).hasFailed()
                         .getFailure().hasStackTraceContaining("aiServiceUrl"));
+    }
+
+    @Test
+    void aMissingEmbeddingModelStopsTheStart() {
+        runner.withPropertyValues("app.embedding-model=")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasStackTraceContaining("embeddingModel"));
+    }
+
+    @Test
+    void aChunkLongerThanTheAiServiceAcceptsStopsTheStart() {
+        runner.withPropertyValues("app.chunk-seconds=120")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasStackTraceContaining("chunkSeconds"));
     }
 
     @Test

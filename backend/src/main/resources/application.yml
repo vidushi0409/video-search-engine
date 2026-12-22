@@ -5,6 +5,9 @@
 
 server:
   port: 8080
+  # Only this computer can connect. Until login exists (step 3.3) the API is open, so this
+  # keeps it off the network; keep it unless the app must be reached from other devices.
+  address: 127.0.0.1
 
 spring:
   application:
@@ -29,7 +32,10 @@ spring:
 app:
   storage-dir: ../storage                  # the folder shared with the Python AI service
   ai-service-url: http://127.0.0.1:8000
-  chunk-seconds: 60
+  # The model whose embeddings the frames table holds. Processing stops if the AI service
+  # reports a different one (B/16 and B/32 both give 768 numbers, so sizes cannot tell).
+  embedding-model: hf-hub:timm/ViT-B-16-SigLIP2
+  chunk-seconds: 60                        # 10 to 119 (the AI service accepts up to 120 s)
   max-upload-bytes: 1073741824             # 1 GB
   search:
     min-text-score: 0.0                    # chosen later with the tuning queries

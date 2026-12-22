@@ -16,13 +16,19 @@ import org.springframework.validation.annotation.Validated;
  * <p>Spring fills it in at start-up. If a value is missing or out of range (for example
  * chunk-seconds: 0), the application refuses to start and says which setting is wrong,
  * instead of failing later in the middle of a job.
+ *
+ * <p>embeddingModel: the model whose embeddings this database holds. Processing stops if the AI
+ * service reports another one, because embeddings of two models cannot be compared.
+ * chunkSeconds: at most 119, because the AI service refuses chunks over 120 s and the last
+ * chunk of a video may be up to 1 s longer.
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
         @NotBlank String storageDir,
         @NotBlank String aiServiceUrl,
-        @Min(10) @Max(300) int chunkSeconds,
+        @NotBlank String embeddingModel,
+        @Min(10) @Max(119) int chunkSeconds,
         @Min(1) long maxUploadBytes,
         @NotNull @Valid Search search,
         @NotNull @Valid Jwt jwt) {

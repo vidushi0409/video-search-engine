@@ -226,9 +226,7 @@ class FrameRepositoryTest {
         // At this size the planner may simply read every row (exact, and the test would
         // prove nothing). Force the HNSW index path that big tables and prepared
         // statements get, for this test's transaction only.
-        jdbc.execute("SET LOCAL enable_seqscan = off");
-        jdbc.execute("SET LOCAL enable_hashjoin = off");
-        jdbc.execute("SET LOCAL enable_sort = off");
+        forceIndexPath();
 
         List<FrameMatch> found =
                 frames.search(randomUnit(random), FrameSearchFilter.forUser(asha.getId()), 10);
@@ -241,7 +239,9 @@ class FrameRepositoryTest {
 
     @Test
     void theSearchUsesTheHnswIndexWhenTheIndexPathIsTaken() {
-        jdbc.execute("SET LOCAL enable_seqscan = off");
+        // With sorting and the other scan types off, only the HNSW index can return rows in
+        // distance order, whatever statistics earlier tests left behind.
+        forceIndexPath();
         List<String> plan = jdbc.queryForList("""
                 EXPLAIN (COSTS OFF)
                 SELECT f.id FROM frames f JOIN videos v ON v.id = f.video_id
@@ -268,6 +268,14 @@ class FrameRepositoryTest {
     @Test
     void likeWildcardsAreEscaped() {
         assertThat(FrameRepository.escapeLike("50%_off\\")).isEqualTo("50\\%\\_off\\\\");
+    }
+
+    /** For this test's transaction only: leave the planner no way but the HNSW index. */
+    private void forceIndexPath() {
+        jdbc.execute("SET LOCAL enable_seqscan = off");
+        jdbc.execute("SET LOCAL enable_bitmapscan = off");
+        jdbc.execute("SET LOCAL enable_hashjoin = off");
+        jdbc.execute("SET LOCAL enable_sort = off");
     }
 
     private void setUploadedAt(Video video, String instant) {

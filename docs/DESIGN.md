@@ -514,6 +514,7 @@ LIMIT 200;
 
     server:
       port: 8080
+      address: 127.0.0.1                 # only this computer can connect
     spring:
       datasource:
         url: jdbc:postgresql://localhost:5432/videosearch
@@ -529,7 +530,8 @@ LIMIT 200;
     app:
       storage-dir: ../storage
       ai-service-url: http://127.0.0.1:8000
-      chunk-seconds: 60
+      embedding-model: hf-hub:timm/ViT-B-16-SigLIP2   # must match the AI service (10.3)
+      chunk-seconds: 60                  # at most 119
       search:
         min-text-score: 0.0                # choose with the tuning queries
         min-image-score: 0.0               # photo scores are on a different scale
@@ -580,6 +582,14 @@ for (int i = job.getChunksDone(); i < job.getChunksTotal(); i++) {
 - `@Async` and `@Transactional` do nothing when a class calls its own method. That is why `ChunkStore` is a separate class.
 
 - The queue lives in memory, so `JobRecovery` restarts QUEUED and PROCESSING jobs at start-up.
+
+- **Model check (added 22 December 2026).** B/16 and B/32 both give 768 numbers, so the vector size cannot stop embeddings of two models from being mixed. `app.embedding-model` names the model the `frames` table holds; before preparing a video and before every chunk the worker calls `/health` and stops the job (FAILED, message naming both models) if Python reports another model or another size. Changing the model on purpose means changing this setting and processing every video again.
+
+- **Chunk plan.** A leftover of 1 s or less joins the previous chunk (120.4 s gives 2 chunks, not a third of 0.4 s with no frame in it), so `chunk-seconds` is at most 119: Python refuses chunks over 120 s.
+
+- **HTTP/1.1 to Python.** Java's `HttpClient` tries to upgrade plain HTTP to HTTP/2 (`Upgrade: h2c`); uvicorn does not support that and drops the request body. `AiServiceClient` therefore uses HTTP/1.1.
+
+- **Until login exists (step 3.3):** uploads belong to one built-in test user (`TestUserProvider`), every request is allowed and CSRF is off (`SecurityConfig`), and `server.address: 127.0.0.1` keeps the application off the network.
 
 ### 10.4 Building clips
 

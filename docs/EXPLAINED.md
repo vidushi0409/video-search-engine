@@ -522,3 +522,71 @@ on, and use it to revise.
     (`start_sec` in [start, end)), and a UNIQUE (video_id, start_sec) rule stops duplicates.
 
 ---
+
+### Step 2.3: Upload and chunked background processing
+
+- **What it adds:** the first time Java and Python work together. `POST /api/videos` checks
+  and stores an upload and creates a QUEUED job; a single background worker then asks Python to
+  prepare the video and processes it in 60-second chunks, saving each chunk's frames and the
+  progress together. `GET /api/videos` shows the library with status and progress. A model
+  check stops a job if Python runs a different model than the database holds.
+- **Why the project needs it:** without it nothing gets into the database to search. It is
+  also where reliability starts: a job survives a failed chunk and can continue from it.
+- **How it works, with an example (real run):** `curl -F file=@sample.mp4 .../api/videos`
+  answered `201 {"videoId":2,"jobId":2,"status":"QUEUED"}`. After the upload's transaction
+  committed, the worker called `/health` (B/16, 768: fine), `/prepare-video` (150 s, already
+  playable, so 3 chunks), then `/process-chunk` for 0-60, 60-120 and 120-150 s. The library
+  showed 33%, 67%, then COMPLETED 100% with 8 + 7 + 22 = **37 frames**, exactly what step 1.3
+  measured, in about 30 s. With the backend set to expect B/32 the next upload FAILED at once:
+  "The AI service uses model ...B-16..., but this database holds embeddings from ...B-32...".
+- **Main files:**
+  - `controller/VideoController.java`: the two endpoints.
+  - `service/VideoService.java`: upload checks, saving the file as `videos/{id}/original.mp4`,
+    creating the video and job; the library.
+  - `service/VideoFiles.java`: extension, first-bytes check, title and tag clean-up.
+  - `service/AiServiceClient.java`: calls Python with timeouts; turns every failure into a
+    readable message.
+  - `service/ProcessingService.java`: the worker. `service/ChunkStore.java`: one chunk, one
+    transaction. `service/ChunkPlan.java`: where chunks start and end. `service/JobQueue.java`:
+    starts the worker after commit.
+  - `config/AsyncConfig.java` (one worker thread), `config/SecurityConfig.java` and
+    `service/TestUserProvider.java` (temporary until login), `exception/GlobalExceptionHandler.java`.
+  - Tests: `VideoUploadTest`, `ProcessingServiceTest` (against `support/FakeAiService`, a small
+    stand-in for Python), `AiServiceClientTest`, `ChunkPlanTest`, `VideoFilesTest`.
+- **The most important code:**
+  ```java
+  for (int i = work.chunksDone; i < plan.count(); i++) {
+      checkModel();                                   // same model as the database?
+      ChunkResult result = ai.processChunk(videoId, path, plan.start(i), plan.end(i));
+      chunkStore.save(jobId, videoId, i, start, end, result);   // one transaction
+  }
+  ```
+  - The loop starts at `chunksDone`, so a rerun continues after the last saved chunk.
+  - `ChunkStore.save` deletes the chunk's old frames, inserts the new ones and sets
+    `chunks_done = i + 1` together: a crash leaves either the whole chunk or none of it.
+  - `@TransactionalEventListener(AFTER_COMMIT)` in `JobQueue`: the worker starts only after the
+    upload is saved, or it might look for a job that is not in the database yet.
+- **New terms:**
+  - *Multipart upload:* how a browser or curl sends a file plus form fields in one request.
+  - *@Async / thread pool:* run a method on another thread; our pool has exactly one thread,
+    so videos are processed one after another.
+  - *Transaction commit:* the moment saved changes become real and visible to others.
+  - *Timeout:* how long to wait for an answer before giving up.
+  - *HTTP/2 upgrade (h2c):* a request asking the server to switch to HTTP/2; uvicorn does not
+    support it and dropped the body, so the client now speaks HTTP/1.1.
+  - *Fake (test double):* a small stand-in for a real service, here a mini HTTP server that
+    answers like Python.
+  - *Problem details (RFC 9457):* a standard JSON shape for error answers.
+- **Why this way, and what else was possible:** short transactions per step instead of one
+  around the whole job (a job takes minutes and mostly waits for Python; a long transaction
+  would hold locks and lose everything on failure). A message queue such as Kafka was rejected
+  in the design: one in-memory queue and restart recovery are enough for one computer.
+- **Interview questions and answers:**
+  - *What happens if Python crashes in the middle of a video?* The chunk call fails, the job
+    becomes FAILED with the reason, and the chunks already saved stay; a rerun starts at
+    `chunks_done`. A test fails chunk 2, reruns, and checks no chunk is done twice.
+  - *Your tests passed but the real run failed. Why, and what did you change?* The fake server
+    accepted an HTTP/2 upgrade that uvicorn does not; the fake now behaves like uvicorn, and the
+    tests fail without the fix.
+
+---

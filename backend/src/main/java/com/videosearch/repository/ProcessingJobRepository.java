@@ -11,6 +11,8 @@ public interface ProcessingJobRepository extends JpaRepository<ProcessingJob, Lo
 
     Optional<ProcessingJob> findByVideoId(Long videoId);
 
+    List<ProcessingJob> findByVideoIdIn(Collection<Long> videoIds);
+
     /** Used at start-up to find unfinished jobs (QUEUED, PROCESSING), oldest first. */
     List<ProcessingJob> findByStatusInOrderByIdAsc(Collection<JobStatus> statuses);
 }
