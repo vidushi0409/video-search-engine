@@ -96,7 +96,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 **Week 1: Python AI service**
 - [x] 1.1 Project folders, `.gitignore`, Git, conda environment, `requirements.txt`, FFmpeg
 - [x] 1.2 Synthetic sample video with known scene times
-- [ ] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
+- [x] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
 - [ ] 1.4 SigLIP 2 and a first command-line search
 - [ ] 1.5 The five FastAPI endpoints
 - [ ] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
@@ -133,3 +133,9 @@ Add one dated line for each design change and each measured result.
 - 2026-12-22: Sample video made: `storage/videos/sample.mp4`, 150 s, 640x360, 25 fps, H.264,
   8 scenes (times in `sample_scenes.csv`). Frames are piped to FFmpeg, not written with
   OpenCV's VideoWriter, so the file plays in browsers.
+- 2026-12-22: Frame skipping on the sample video (threshold 0.015): 150 sampled, 37 kept
+  (75% fewer), about 2 s. Neighbour differences: noise 0.0025-0.0034, small moving object
+  0.053-0.099, slow light change 0.0034-0.0059 per second.
+  Still scene kept at 75/85/95/105/115 s; the small object kept every second. A slow light
+  change added up and kept one extra frame (145 s). Output in
+  `evaluation/results/frame_skipping_sample_video.txt`.

@@ -1,0 +1,58 @@
+Video: sample.mp4  (150.0 s, 640x360)
+Settings: 1 frame/s, threshold 0.015, keep every 10 s, 60 s chunks
+
+Chunk 0 (0-60 s): sampled 60, kept 8
+       0.0 -   10.0 s
+      10.0 -   15.0 s
+      15.0 -   25.0 s
+      25.0 -   30.0 s
+      30.0 -   40.0 s
+      40.0 -   45.0 s
+      45.0 -   55.0 s
+      55.0 -   60.0 s
+    neighbour differences: min 0.0027, median 0.0029, max 0.2525
+Chunk 1 (60-120 s): sampled 60, kept 7
+      60.0 -   70.0 s
+      70.0 -   75.0 s
+      75.0 -   85.0 s
+      85.0 -   95.0 s
+      95.0 -  105.0 s
+     105.0 -  115.0 s
+     115.0 -  120.0 s
+    neighbour differences: min 0.0025, median 0.0029, max 0.3762
+Chunk 2 (120-150 s): sampled 30, kept 22
+     120.0 -  121.0 s
+     121.0 -  122.0 s
+     122.0 -  123.0 s
+     123.0 -  124.0 s
+     124.0 -  125.0 s
+     125.0 -  126.0 s
+     126.0 -  127.0 s
+     127.0 -  128.0 s
+     128.0 -  129.0 s
+     129.0 -  130.0 s
+     130.0 -  131.0 s
+     131.0 -  132.0 s
+     132.0 -  133.0 s
+     133.0 -  134.0 s
+     134.0 -  135.0 s
+     135.0 -  136.0 s
+     136.0 -  137.0 s
+     137.0 -  138.0 s
+     138.0 -  139.0 s
+     139.0 -  140.0 s
+     140.0 -  145.0 s
+     145.0 -  150.0 s
+    neighbour differences: min 0.0034, median 0.0578, max 0.0990
+
+Total: sampled 150, kept 37 (75% fewer frames), took 2.9 s
+
+Neighbour differences per scene (sample_scenes.csv):
+    empty_room              14 pairs: min 0.0027, max 0.0034
+    red_circle              14 pairs: min 0.0027, max 0.0034
+    blue_square             14 pairs: min 0.0027, max 0.0032
+    green_triangle          14 pairs: min 0.0027, max 0.0032
+    stop_word               14 pairs: min 0.0025, max 0.0032
+    long_still              44 pairs: min 0.0027, max 0.0034
+    small_moving_object     19 pairs: min 0.0534, max 0.0990
+    lights_brighter          9 pairs: min 0.0034, max 0.0059

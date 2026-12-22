@@ -116,3 +116,78 @@ on, and use it to revise.
 
 ---
 
+### Step 1.3: Reading chunks and skipping frames
+
+- **What it adds:** the first real code of the AI service. `app/video.py` reads a video's
+  details, converts it to a browser-friendly MP4 when needed, and pulls 1 frame per second out
+  of a chunk. `app/frames.py` decides which of those frames are worth keeping.
+- **Why the project needs it:** turning every frame into an embedding would be slow and fill
+  the database with near-copies. Skipping repeats saves time and space, but it must never
+  skip something small that moves, like a distant person.
+- **How it works, with an example:** chunk 2 of the sample video is 120-150 s.
+  1. `read_chunk(sample.mp4, 120, 150)` runs FFmpeg once: `-ss 120 -t 30`, then
+     `fps=1,scale=640:-2`. It writes 30 small JPEGs to a temporary folder, loads them, and
+     deletes the folder. Image *i* shows second 120 + *i*.
+  2. `select_frames` shrinks each image to a 64x36 grey copy and compares it with the last
+     *kept* frame, block by block (16 x 9 blocks).
+  3. Second 121: the small figure moved 20 pixels, the biggest block changed by about 0.06,
+     which is above 0.015, so it is kept. The same happens every second until 139.
+  4. Each kept frame gets a time span: 120-121, 121-122 and so on, until the chunk's end.
+
+  Real result on the whole sample video (`evaluation/results/frame_skipping_sample_video.txt`):
+
+  | Part of the video | Kept | Why |
+  |---|---|---|
+  | Shapes, 0-60 s | 8 of 60 | each new shape, plus one every 10 s |
+  | STOP and still scene, 60-120 s | 7 of 60 | 60, 70, then 75, 85, 95, 105, 115 |
+  | Small figure, 120-140 s | 20 of 20 | it moves every second |
+  | Lights brighter, 140-150 s | 2 of 10 | 140 (figure gone), and 145 (light change added up) |
+  | **Total** | **37 of 150** | **75% fewer frames, about 2 s** |
+
+  Measured differences between neighbouring frames: camera noise 0.0025-0.0034, small moving
+  figure 0.053-0.099, slow light change 0.0034-0.0059. The threshold 0.015 sits safely between
+  noise and the figure.
+
+- **Main files:**
+  - `app/config.py`: all settings in one place. The storage path is found from the file's own
+    location, so it works whichever folder the service is started from.
+  - `app/video.py`: `probe`, `is_playable`, `make_playable`, `read_chunk`.
+  - `app/frames.py`: `small_gray`, `block_difference`, `select_frames`.
+  - `scripts/chunk_report.py`: runs both over a whole video and prints what was kept.
+  - `tests/test_video.py`, `tests/test_frames.py`, `tests/conftest.py`: 27 new tests.
+- **The most important code:**
+  ```python
+  d = a - b
+  d = np.abs(d - np.median(d))          # ignore the whole room getting lighter
+  blocks = d.reshape(9, 4, 16, 4).mean(axis=(1, 3))
+  return float(blocks.max())
+  ```
+  - `a - b`: the change of every pixel of the small grey copies.
+  - `- np.median(d)`: if the lights go up, *every* pixel changes by about the same amount.
+    Subtracting the typical (median) change removes that, so only real movement is left.
+  - `reshape(9, 4, 16, 4).mean(axis=(1, 3))`: cuts the 36 x 64 picture into 9 x 16 blocks of
+    4 x 4 pixels and averages each block.
+  - `.max()`: the score is the block that changed the most. A small person changes one block
+    a lot; averaging the whole frame would dilute that to almost nothing.
+- **New terms:**
+  - *Probe:* reading a file's details (length, formats) without decoding the whole video.
+  - *Codec:* the method used to compress video or sound (H.264, AAC, MPEG-4 Part 2).
+  - *Median:* the middle value when all values are sorted; unlike the average, a few big
+    changes (the moving person) barely affect it.
+  - *Atomic rename:* write to `playable.partial.mp4`, then rename it. A crash halfway never
+    leaves a broken file that looks finished.
+- **Why this way, and what else was possible:** comparing with the last *kept* frame (not
+  the previous one) means slow changes add up and are eventually kept, which is why one
+  frame at 145 s was kept during the slow light change. The alternative, comparing
+  neighbours, would miss something that creeps in slowly. Another alternative was reading
+  frames through a pipe instead of temporary JPEGs; the design's JPEG approach was kept
+  because it is simple and fast enough (0.7 s for a 60-second chunk).
+- **Interview questions and answers:**
+  - *How do you skip repeated frames without missing small things?* Compare small grey
+    copies block by block and use the most-changed block, after removing the overall light
+    change with the median. Keep one frame every 10 s anyway.
+  - *What is the frame reduction?* 75% on the synthetic sample (150 to 37). Real footage
+    will differ; the evaluation in Week 4 measures it on real videos.
+
+---
+
