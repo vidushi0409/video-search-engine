@@ -10,8 +10,11 @@ frame, so you can check by eye that nothing important was skipped.
 import argparse
 import csv
 import math
+import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # so "import app..." works
 
 from app.config import DEDUP_THRESHOLD, KEEP_EVERY_SEC, SAMPLE_FPS, STORAGE_DIR
 from app.frames import block_difference, select_frames, small_gray

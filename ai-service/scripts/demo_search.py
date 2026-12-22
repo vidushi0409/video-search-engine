@@ -11,10 +11,13 @@ then embeds each query and prints the best-matching moments. If the video has a
 import argparse
 import csv
 import math
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # so "import app..." works
 
 from app.config import STORAGE_DIR
 from app.embeddings import get_embedder

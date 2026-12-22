@@ -334,3 +334,64 @@ on, and use it to revise.
 
 ---
 
+### Step 1.6: Benchmark, and choosing between B/16 and B/32
+
+- **What it adds:** `scripts/benchmark.py`, which measures load time, peak memory, embedding
+  speed, processing time per minute of video and quality on the sample queries, for SigLIP 2
+  B/16 and B/32. Each model runs in its own process so their memory use does not mix.
+- **Why the project needs it:** the database will store 768 numbers per frame from one model,
+  and frames from two models can never be compared. So the model is chosen now, before Java
+  stores anything; changing it later means processing every video again.
+- **How it works, with an example:** for B/16 the script loads the model in a fresh process,
+  runs the whole pipeline on `sample.mp4` (read, skip, embed 37 frames), then embeds all 60
+  frames of the first minute to see the worst case (a busy video where nothing is skipped),
+  and finally checks the five sample queries. Then the same for B/32.
+
+  Real results (`evaluation/results/benchmark_b16_vs_b32.txt`, this laptop's CPU):
+
+  | | B/16 | B/32 |
+  |---|---|---|
+  | Embedding speed | 0.403 s per frame | 0.166 s per frame |
+  | Worst case, 1 hour of video | 22 min | 9 min |
+  | Sample video, work per minute | 7.0 s | 3.8 s |
+  | Peak memory (whole process) | 1,920 MB | 2,084 MB |
+  | Model load | 19.5 s | 17.1 s |
+  | Text query | 147 ms | 149 ms |
+  | Top result right (5 queries) | 5 of 5 | 5 of 5 |
+
+- **Main files:** `scripts/benchmark.py`; `tests/test_benchmark.py`. The scripts now add the
+  `ai-service` folder to Python's search path themselves, so `python scripts/x.py` works
+  without setting `PYTHONPATH`.
+- **The most important code:**
+  ```python
+  child = subprocess.run([sys.executable, __file__, str(video), "--one", label], ...)
+  ```
+  - Each model is measured in a new Python process. Peak memory is "the most this process
+    ever used", so measuring both models in one process would mix their numbers.
+  ```python
+  psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+  ```
+  - Peak memory comes straight from Windows, without installing anything. Declaring the
+    argument types fixed a real bug: without it the call failed silently and reported 0 MB.
+    The test `test_peak_memory_is_a_sensible_number` caught it.
+- **New terms:**
+  - *Benchmark:* a repeatable measurement of speed or resource use.
+  - *Peak memory (working set):* the most memory the process used at any moment.
+  - *Patch:* the square pieces a vision transformer cuts an image into. B/16 uses 16-pixel
+    patches (196 per image), B/32 uses 32-pixel patches (64 per image), so B/32 does less work.
+  - *Worst case:* the slowest realistic situation, here a video where every frame is kept.
+- **Why B/16 is recommended:** both models found every answer on the synthetic video, so it
+  cannot tell them apart. On real photos B/16 is clearly better (52.1% vs 47.2% Recall@1 on
+  COCO), and accuracy is the project's main target. Speed matters less here: processing runs
+  in the background and only once per video, 22 minutes for the worst-case hour is
+  acceptable, and searching is equally fast with both (the text part is the same size). B/32
+  stays the backup if processing ever becomes too slow.
+- **Interview questions and answers:**
+  - *Why did you choose B/16 when B/32 is 2.4 times faster?* Processing is a one-time
+    background job, search speed is the same, and B/16 is more accurate on published
+    benchmarks; my synthetic test was too easy to separate them.
+  - *Why measure each model in a separate process?* Peak memory is per process. In one
+    process the second model's number would include the first.
+
+---
+

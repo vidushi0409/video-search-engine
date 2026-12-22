@@ -1,0 +1,23 @@
+Benchmark on sample.mp4, Intel64 Family 6 Model 140 Stepping 2, GenuineIntel, 8 logical CPUs, device cpu
+
+                                                    B/16                  B/32
+Embedding size                                       768                   768
+Model load time                                   19.5 s                17.1 s
+Peak memory (whole process)                      1920 MB               2084 MB
+Embedding speed                        0.403 s per frame     0.166 s per frame
+Text query                                        147 ms                149 ms
+Frames kept / sampled                           37 / 150              37 / 150
+Sample video: work per minute                      7.0 s                 3.8 s
+Worst case: work per minute                       22.2 s                 9.0 s
+Worst case: 1 hour of video                       22 min                 9 min
+Top result right                          5 of 5 queries        5 of 5 queries
+Smallest lead of right over wrong                  0.023                 0.030
+
+Per query: best right score / best wrong score
+  a red circle                          0.170 /  0.074        0.176 /  0.076  
+  a blue square                         0.154 /  0.075        0.144 /  0.070  
+  a green triangle                      0.176 /  0.054        0.173 /  0.057  
+  the word STOP                         0.176 /  0.095        0.160 /  0.097  
+  a small dark figure walking           0.131 /  0.108        0.136 /  0.106  
+
+Worst case = a busy video where all 60 sampled frames of every minute are kept.

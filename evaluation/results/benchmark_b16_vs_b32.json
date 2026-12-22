@@ -1,0 +1,104 @@
+[
+  {
+    "model": "hf-hub:timm/ViT-B-16-SigLIP2",
+    "batch_size": 8,
+    "device": "cpu",
+    "dim": 768,
+    "load_sec": 19.45533460000297,
+    "memory_after_load_mb": 1920.484375,
+    "video_sec": 150.0,
+    "frames_sampled": 150,
+    "frames_kept": 37,
+    "read_and_skip_sec": 2.513116199988872,
+    "embed_sec": 14.91858769999817,
+    "sec_per_frame": 0.4032050729729235,
+    "pipeline_sec_per_video_min": 6.972681559994816,
+    "worst_case_embed_sec_per_video_min": 21.164807799999835,
+    "worst_case_sec_per_video_min": 22.170054279995384,
+    "quality": [
+      {
+        "query": "a red circle",
+        "top1_right": true,
+        "best_right": 0.16988860070705414,
+        "best_wrong": 0.07434755563735962
+      },
+      {
+        "query": "a blue square",
+        "top1_right": true,
+        "best_right": 0.15377119183540344,
+        "best_wrong": 0.0754094123840332
+      },
+      {
+        "query": "a green triangle",
+        "top1_right": true,
+        "best_right": 0.17584925889968872,
+        "best_wrong": 0.05390941724181175
+      },
+      {
+        "query": "the word STOP",
+        "top1_right": true,
+        "best_right": 0.1762559562921524,
+        "best_wrong": 0.0948801040649414
+      },
+      {
+        "query": "a small dark figure walking",
+        "top1_right": true,
+        "best_right": 0.13087083399295807,
+        "best_wrong": 0.10761387646198273
+      }
+    ],
+    "text_query_ms": 147.49584999954095,
+    "peak_memory_mb": 1920.484375
+  },
+  {
+    "model": "hf-hub:timm/ViT-B-32-SigLIP2-256",
+    "batch_size": 8,
+    "device": "cpu",
+    "dim": 768,
+    "load_sec": 17.058095399988815,
+    "memory_after_load_mb": 2084.03515625,
+    "video_sec": 150.0,
+    "frames_sampled": 150,
+    "frames_kept": 37,
+    "read_and_skip_sec": 3.3310495000041556,
+    "embed_sec": 6.140870999981416,
+    "sec_per_frame": 0.16596948648598422,
+    "pipeline_sec_per_video_min": 3.788768199994229,
+    "worst_case_embed_sec_per_video_min": 7.707678300008411,
+    "worst_case_sec_per_video_min": 9.040098100010074,
+    "quality": [
+      {
+        "query": "a red circle",
+        "top1_right": true,
+        "best_right": 0.17565429210662842,
+        "best_wrong": 0.07606913149356842
+      },
+      {
+        "query": "a blue square",
+        "top1_right": true,
+        "best_right": 0.14397574961185455,
+        "best_wrong": 0.06950775533914566
+      },
+      {
+        "query": "a green triangle",
+        "top1_right": true,
+        "best_right": 0.17271646857261658,
+        "best_wrong": 0.057326365262269974
+      },
+      {
+        "query": "the word STOP",
+        "top1_right": true,
+        "best_right": 0.1599237322807312,
+        "best_wrong": 0.0968640148639679
+      },
+      {
+        "query": "a small dark figure walking",
+        "top1_right": true,
+        "best_right": 0.13587403297424316,
+        "best_wrong": 0.10589414834976196
+      }
+    ],
+    "text_query_ms": 149.43456999899354,
+    "peak_memory_mb": 2084.03515625
+  }
+]

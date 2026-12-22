@@ -99,7 +99,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
 - [x] 1.4 SigLIP 2 and a first command-line search
 - [x] 1.5 The five FastAPI endpoints
-- [ ] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
+- [x] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
 
 **Week 2: Spring Boot core**
 - [ ] 2.1 Create the project
@@ -150,3 +150,9 @@ Add one dated line for each design change and each measured result.
   `/prepare-video` also returns `converted` (true/false). Thumbnails are
   `thumbnails/<video_id>/<whole seconds, 6 digits>.jpg`, unique because frames are 1 s apart.
   Limits: chunk at most 120 s, query at most 500 characters, photo at most 10 MB.
+- 2026-12-22: Benchmark on this laptop's CPU (`evaluation/results/benchmark_b16_vs_b32.txt`):
+  B/16 0.403 s/frame, worst case 22 min per hour of video, peak 1,920 MB; B/32 0.166 s/frame,
+  9 min per hour, peak 2,084 MB. Both 5 of 5 on the sample queries.
+- 2026-12-22: **Decision: use B/16** (more accurate on published benchmarks; processing is a
+  one-time background job). B/32 stays downloaded in `models/` as the option if processing
+  becomes too slow. Proposed processing target: at most 25 min per hour of video.
