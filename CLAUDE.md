@@ -84,10 +84,13 @@ conda activate videosearch
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 pytest
 
-# Backend, from backend/
+# Backend, from backend/  (on Windows PowerShell: .\mvnw.cmd instead of ./mvnw)
 ./mvnw spring-boot:run
 ./mvnw test
 ```
+
+On this Windows machine: JDK 21 is at `D:\jdk\jdk-21` (`JAVA_HOME`, user variable), Maven
+libraries in `D:\maven\repository` (`~/.m2/settings.xml`), FFmpeg and `gh` from winget.
 
 ## Progress
 
@@ -102,7 +105,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
 
 **Week 2: Spring Boot core**
-- [ ] 2.1 Create the project
+- [x] 2.1 Create the project
 - [ ] 2.2 Database schema, entities, repositories
 - [ ] 2.3 Upload and chunked background processing (one test user until 3.3)
 - [ ] 2.4 Progress, retry and restart recovery
@@ -156,3 +159,12 @@ Add one dated line for each design change and each measured result.
 - 2026-12-22: **Decision: use B/16** (more accurate on published benchmarks; processing is a
   one-time background job). B/32 stays downloaded in `models/` as the option if processing
   becomes too slow. Proposed processing target: at most 25 min per hour of video.
+- 2026-12-22: JDK 21 = Microsoft OpenJDK 21.0.13.1 from the official zip (checksum verified) at
+  `D:\jdk\jdk-21`; the MSI installer was not used because it needs an admin prompt.
+- 2026-12-22: Backend generated at start.spring.io: Spring Boot 4.2.1, Java 21, Maven wrapper
+  (Maven 3.10.2). Added jjwt 0.13.0, pgvector-java 0.1.6, JaCoCo 0.8.16. Boot 4 uses Jackson 3;
+  jjwt-jackson brings Jackson 2.21.9 at runtime (no clash; revisit at step 3.3, jjwt-gson is
+  the alternative). `DB_USER` defaults to `postgres` (Windows), not the Mac user name.
+  `AppProperties` validates the `app.*` settings at start-up.
+- 2026-12-22: conda-forge has PostgreSQL 18 for win-64, but pgvector only up to 0.8.6 and only
+  built for PostgreSQL 16. Decide the database setup at step 2.2.

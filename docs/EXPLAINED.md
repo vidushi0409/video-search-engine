@@ -395,3 +395,56 @@ on, and use it to revise.
 
 ---
 
+### Step 2.1: Create the Spring Boot project
+
+- **What it adds:** the Java backend's skeleton in `backend/`: Spring Boot 4.2.1 on Java 21,
+  the Maven wrapper, the libraries from the design, `application.yml` with every setting, and
+  `AppProperties`, which loads the `app.*` settings into a checked Java object.
+- **Why the project needs it:** Java is the "manager" of the system: users, videos, jobs,
+  search and pages. Everything in Weeks 2 and 3 is built inside this project.
+- **How it works, with an example:** when the app starts, Spring reads `application.yml`. The
+  lines under `app:` (for example `chunk-seconds: 60`) are copied into an `AppProperties`
+  object, so later code writes `props.chunkSeconds()` instead of reading text. If someone
+  writes `chunk-seconds: 0`, the start stops with an error naming `chunkSeconds`, instead of
+  a job failing later. Real run: `mvnw test` -> BUILD SUCCESS, 4 tests passed, 1 skipped (the
+  full-application test, which needs PostgreSQL from step 2.2), 84 s including downloads.
+- **Main files:**
+  - `backend/pom.xml`: the project's libraries and build steps (Maven).
+  - `backend/mvnw`, `mvnw.cmd`, `.mvn/`: the Maven wrapper; it downloads the right Maven
+    version by itself, so Maven never has to be installed.
+  - `src/main/resources/application.yml`: all settings. Secrets come from environment
+    variables (`${DB_PASSWORD:}`, `${JWT_SECRET:}`), never from this file.
+  - `src/main/java/com/videosearch/config/AppProperties.java`: the typed, validated settings.
+  - `src/test/java/com/videosearch/config/AppPropertiesTest.java`: 4 tests, no database needed.
+- **The most important code:**
+  ```java
+  @Validated
+  @ConfigurationProperties(prefix = "app")
+  public record AppProperties(@NotBlank String storageDir, @Min(10) @Max(300) int chunkSeconds, ...)
+  ```
+  - `@ConfigurationProperties(prefix = "app")`: fill this object from the `app:` block.
+    `chunk-seconds` in YAML becomes `chunkSeconds` in Java automatically.
+  - `record`: a short Java class whose fields cannot change after creation; settings should
+    not change while the app runs.
+  - `@Validated` with `@Min`, `@NotBlank`: check each value at start-up.
+- **New terms:**
+  - *Spring Boot:* a Java framework that sets up a web server, database access and security
+    with sensible defaults, so we write only our own logic.
+  - *Maven / pom.xml:* the build tool and its recipe: which libraries to download, how to
+    compile, test and package.
+  - *Starter:* a Spring Boot package that brings everything for one feature
+    (`spring-boot-starter-webmvc` for web pages and REST).
+  - *Environment variable:* a setting given by the operating system, used for secrets.
+  - *Code coverage (JaCoCo):* which lines of code the tests actually ran.
+- **Why this way, and what else was possible:** the project was generated at start.spring.io
+  with the exact settings from the design instead of written by hand, so the versions fit
+  together. JDK 21 was unpacked from Microsoft's official zip to D: instead of installed,
+  because the installer needed an admin prompt and C: is short on space.
+- **Interview questions and answers:**
+  - *Why is the database password not in application.yml?* The file is in Git (public); the
+    password comes from an environment variable, and `${DB_PASSWORD:}` reads it.
+  - *What does the Maven wrapper do?* It downloads the exact Maven version the project needs,
+    so every computer builds the same way without installing Maven.
+
+---
+

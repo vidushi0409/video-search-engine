@@ -1,0 +1,39 @@
+# Settings for the backend (DESIGN.md section 10.1).
+# Values like ${DB_PASSWORD:} come from environment variables; the part after ':' is the default.
+# Secrets (database password, JWT secret) are never written here: they go in environment
+# variables or a local .env file, which is not in Git.
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/videosearch}
+    username: ${DB_USER:postgres}          # the Windows installer's default user
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false                    # no database work while pages are being drawn
+    hibernate:
+      ddl-auto: validate                   # Flyway owns the schema; Hibernate only checks it
+  servlet:
+    multipart:
+      max-file-size: 1GB
+      max-request-size: 1GB
+
+app:
+  storage-dir: ../storage                  # the folder shared with the Python AI service
+  ai-service-url: http://127.0.0.1:8000
+  chunk-seconds: 60
+  max-upload-bytes: 1073741824             # 1 GB
+  search:
+    min-text-score: 0.0                    # chosen later with the tuning queries
+    min-image-score: 0.0                   # photo scores are on a different scale
+    clip-margin: 0.03
+    clip-gap-seconds: 3
+    clip-max-seconds: 30
+  jwt:
+    secret: ${JWT_SECRET:}                 # required from step 3.3 (login)
+    expiry-minutes: 120
+    cookie-secure: false                   # true only when the site runs on HTTPS
