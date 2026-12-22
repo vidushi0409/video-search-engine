@@ -1,0 +1,132 @@
+# Natural-Language Video Search Engine
+
+A web app where a user uploads videos and searches inside them with plain English
+("red car near the gate") or with a photo. It returns short matching clips with
+thumbnails and plays the video from that moment.
+
+**Read `docs/DESIGN.md` before writing any code.** It holds the full design: the
+database schema, APIs, algorithms, weekly steps and evaluation plan. This file is the
+short version. `START_HERE.md` has the prompts for the person building it.
+
+## How to work
+
+1. Do **one step at a time** from the build plan, then stop so it can be reviewed.
+2. Before coding a step, say in 2-4 plain sentences what it does and why.
+3. After coding, run it and show the real output. Never say something works without
+   having run it.
+4. Then explain the step as described in "Keep explaining the project" below.
+5. Write tests together with the code, not later.
+6. Ask before installing anything, downloading a model, or deleting files or data.
+   Say how large the download is.
+7. If the design looks wrong or a library has changed, say so and suggest a fix. Do
+   not quietly build something different. Update `docs/DESIGN.md` once agreed.
+8. Tick the step off under "Progress" when its checks pass, then suggest a commit
+   message. Commit only when asked.
+
+## Keep explaining the project
+
+The person building this must understand all of it, so explaining is part of every step.
+Do this without being asked:
+
+1. **Before coding:** say what this step adds, why the project needs it, and where it fits
+   in the whole system.
+2. **After coding,** in simple English:
+   - what each new or changed file does, in one or two sentences
+   - how data moves through it, using one real example from this project
+   - the 1-3 most important pieces of code, line by line
+   - any new technical term, explained the first time it appears
+   - why this approach was chosen, and one alternative that was not
+3. **Check understanding:** give 2 likely interview questions with short answers, then ask
+   one question for the person to answer. Correct the answer kindly.
+4. **Save it:** add a short section for the step to `docs/EXPLAINED.md`, using the template
+   in that file. Update older sections if the code changes later.
+
+Keep it short and concrete. If the person says "explain more", go deeper with a small
+example. If they say "skip", move on, but still update `docs/EXPLAINED.md`.
+
+## Never do this
+
+- **Never invent results.** Accuracy, speed, frame reduction and coverage must come
+  from a script that was actually run, with its output saved in `evaluation/results/`.
+- Never tune settings on the 50 test queries. Use only the 20 tuning queries.
+- Never commit videos, thumbnails, `.env`, passwords or the JWT secret.
+- Never mix embeddings from two models in the `frames` table.
+- Do not add Kafka, Kubernetes, Redis, a separate vector database, YOLO or model
+  training. They were considered and rejected for this size of project.
+
+## Stack
+
+| Part | Choice |
+|---|---|
+| Main app | Java 21, Spring Boot 4.x, Spring Security, JPA + JDBC, Flyway, Thymeleaf, Bootstrap |
+| AI service | Python 3.11, FastAPI, OpenCLIP, PyTorch, FFmpeg |
+| Model | SigLIP 2 B/16, `hf-hub:timm/ViT-B-16-SigLIP2`, **768** dimensions |
+| Baseline | CLIP B/32, 512 dimensions, used only in the evaluation script |
+| Database | PostgreSQL 18 with pgvector 1.0 |
+
+Java owns users, data, jobs, search logic and pages. Python only does AI and video
+work. They talk over REST on `127.0.0.1` and share the `storage/` folder.
+
+## Machine
+
+- The design targets an Apple M1 Mac with 8 GB RAM: `mps` device, batch size 8.
+- At the start, check the computer being used and what is already installed. Do not assume.
+- On Windows or Linux, use `cuda` or `cpu` instead of `mps`, `libx264` instead of
+  `h264_videotoolbox`, and that system's own install commands instead of Homebrew.
+- Use a conda environment named `videosearch` with Python 3.11, and the `./mvnw` wrapper
+  instead of installing Maven.
+
+## Commands (they work once the matching step is done)
+
+```bash
+# AI service, from ai-service/
+conda activate videosearch
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+pytest
+
+# Backend, from backend/
+./mvnw spring-boot:run
+./mvnw test
+```
+
+## Progress
+
+Step details and "Done when" checks are in DESIGN.md section 11.
+
+**Week 1: Python AI service**
+- [x] 1.1 Project folders, `.gitignore`, Git, conda environment, `requirements.txt`, FFmpeg
+- [ ] 1.2 Synthetic sample video with known scene times
+- [ ] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
+- [ ] 1.4 SigLIP 2 and a first command-line search
+- [ ] 1.5 The five FastAPI endpoints
+- [ ] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
+
+**Week 2: Spring Boot core**
+- [ ] 2.1 Create the project
+- [ ] 2.2 Database schema, entities, repositories
+- [ ] 2.3 Upload and chunked background processing (one test user until 3.3)
+- [ ] 2.4 Progress, retry and restart recovery
+
+**Week 3: Search, login and pages**
+- [ ] 3.1 Text search, filters, clips and history
+- [ ] 3.2 Search by photo
+- [ ] 3.3 Login, CSRF, roles and ownership checks
+- [ ] 3.4 Web pages and video player
+
+**Week 4: Quality and evaluation**
+- [ ] 4.1 Remaining tests and coverage report
+- [ ] 4.2 Tuning, final evaluation, SigLIP 2 vs CLIP
+- [ ] 4.3 README and demo video
+
+**After version 1:** GitHub Actions, then speech search with Whisper.
+
+## Decisions and results log
+
+Add one dated line for each design change and each measured result.
+
+- 2026-12-22: Build machine is Windows 11, Intel i5-1155G7, 7.7 GB RAM, Intel Iris Xe (no
+  CUDA). So: device `cpu`, `libx264`, `winget` installs. C: has ~10 GB free, so the conda
+  env and model cache go on D:.
+- 2026-12-22: Conda env at `D:\conda\envs\videosearch` (registered by name). Installed
+  versions pinned in `requirements.txt`. open_clip_torch is 4.3.0, a major version above the
+  design's "2.31 or newer": check the embeddings.py API (DESIGN.md 8.4) at step 1.4.

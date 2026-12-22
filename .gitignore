@@ -1,0 +1,24 @@
+# Private or secret
+CLAUDE.local.md
+.env
+.claude/settings.local.json
+
+# Planning PDFs, kept local only (the design lives in CLAUDE.md and docs/DESIGN.md)
+/*.pdf
+
+# Videos and thumbnails
+storage/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Java
+target/
+
+# Editor and system
+.vscode/
+.idea/
+.DS_Store
