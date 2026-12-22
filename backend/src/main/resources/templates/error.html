@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Error')}"></head>
+<body class="bg-body-tertiary">
+<main class="container auth-box text-center">
+  <h1 class="h3" th:text="${status} ?: 'Error'">404</h1>
+  <p th:text="${status == 404} ? 'This page does not exist.' : 'Something went wrong.'">This page does not exist.</p>
+  <a th:href="@{/}" class="btn btn-primary">Back to the library</a>
+</main>
+</body>
+</html>

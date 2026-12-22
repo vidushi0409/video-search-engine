@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Log in')}"></head>
+<body class="bg-body-tertiary">
+<main class="container auth-box">
+  <h1 class="h3 mb-4 text-center">Video Search</h1>
+  <form id="login-form" class="card card-body shadow-sm" novalidate>
+    <h2 class="h5 mb-3">Log in</h2>
+    <div class="mb-3">
+      <label for="email" class="form-label">Email</label>
+      <input type="email" class="form-control" id="email" autocomplete="username" required autofocus>
+    </div>
+    <div class="mb-3">
+      <label for="password" class="form-label">Password</label>
+      <input type="password" class="form-control" id="password" autocomplete="current-password" required>
+    </div>
+    <div class="alert alert-danger d-none" id="error" role="alert"></div>
+    <button type="submit" class="btn btn-primary w-100">Log in</button>
+    <p class="mt-3 mb-0 text-center small">No account yet? <a th:href="@{/register}">Register</a></p>
+  </form>
+</main>
+<script th:src="@{/js/auth.js}" defer></script>
+</body>
+</html>

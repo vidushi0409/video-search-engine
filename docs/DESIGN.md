@@ -658,7 +658,7 @@ def build_clips(hits, k, margin=0.03, gap=3.0, max_len=30.0, min_score=0.0):
 
 **Built in step 3.3 (changes from the plan above):**
 
-- CSRF uses Spring Security 7's `csrf.spa()`: the token lives in the cookie `XSRF-TOKEN` (not HttpOnly), and page scripts send its **raw value** in the header `X-XSRF-TOKEN`. A `<meta>` tag would hold the masked (BREACH-protected) form, which `spa()` accepts only as the form field `_csrf`, not as a header. So in step 3.4: scripts read the cookie; plain HTML forms use Thymeleaf's hidden `_csrf` field. `spa()` alone does not write the cookie, so `CsrfCookieFilter` loads the token on every request. CSRF is checked on login and register too (no "log you in as someone else" attack).
+- CSRF uses Spring Security 7's `csrf.spa()`: the token lives in the cookie `XSRF-TOKEN` (not HttpOnly), and page scripts send its **raw value** in the header `X-XSRF-TOKEN`. A `<meta>` tag would hold the masked (BREACH-protected) form, which `spa()` accepts only as the form field `_csrf`, not as a header. So the pages' scripts read the cookie (step 3.4: every POST, PATCH and DELETE goes through `api.js`, so no page posts a plain HTML form; one that did would use Thymeleaf's hidden `_csrf` field). `spa()` alone does not write the cookie, so `CsrfCookieFilter` loads the token on every request. CSRF is checked on login and register too (no "log you in as someone else" attack).
 - The JWT (HS256, `JwtService`) holds only the user id and expiry (`expiry-minutes`, 120). `JwtAuthenticationFilter` loads the user from the database on every request, so a deleted account or a changed role takes effect at once. Logout deletes the cookie; the token itself stays valid until it expires (nothing is stored on the server): the price of not having sessions.
 - `JWT_SECRET` (at least 32 bytes) is required at start-up and lives in `backend/.env`. Tests use `${random.uuid}${random.uuid}`, so no secret is in Git.
 - Register: name 1-100 characters, a valid email (stored lowercase), password 8-64 characters and at most 72 bytes (BCrypt's limit); a used email gives 409. Login: the same 401 "Wrong email or password." for an unknown email and a wrong password (an unknown email is checked against a dummy hash, so it takes as long).
@@ -718,6 +718,16 @@ def build_clips(hits, k, margin=0.03, gap=3.0, max_len=30.0, min_score=0.0):
 - **Player:** HTML5 `<video>` that jumps to the clip once its `loadedmetadata` event fires.
 
 Insert titles and queries with `textContent`, not `innerHTML`, so text typed by a user cannot run as code.
+
+**Built in step 3.4.**
+
+- Thymeleaf renders only the page shell (navbar with the user's name, empty containers). Plain JavaScript files in `static/js/` fill them from the REST API, so pages and API share one code path and one set of checks. `api.js` is the only place that calls `fetch`; it adds the CSRF header, turns error answers into messages, and sends the browser to `/login` on 401. Its `el()` helper builds elements with `textContent` only.
+- Bootstrap 5.3.8 comes from Maven as a webjar (`/webjars/bootstrap/5.3.8/...`), not from a CDN, so the app works offline and the CSP can stay `'self'`.
+- **Content-Security-Policy** on every answer: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. No inline scripts, `style` attributes or `on...=` handlers anywhere; the photo preview uses a `blob:` URL. If escaping were ever missed, an injected `onerror` handler still would not run (checked in Edge: blocked and reported on our page, ran on a page without the header).
+- Page addresses without a login redirect to `/login`; `/api/**` still answers 401 JSON. `/login`, `/register`, `/css/**`, `/js/**`, `/webjars/**` and `/favicon.ico` are open. A logged-in user who opens `/login` goes to the library.
+- **Rename and tags (FR-8):** `PATCH /api/videos/{id}` with `{"title": ..., "tags": ...}`; a missing field is unchanged, `"tags": ""` removes all tags. Control characters are removed; an empty title or one over 255 characters gives 400.
+- **Delete (FR-8):** `DELETE /api/videos/{id}` gives 204. Refused with 409 while the job is QUEUED or PROCESSING (the worker would write frames for a deleted video). The video row is deleted with one JPQL `DELETE`; its job and frames go with it through `ON DELETE CASCADE`. The folders `videos/{id}` and `thumbnails/{id}` are deleted only after the transaction commits, so a failed delete never loses files; a folder that cannot be deleted is logged, not an error.
+- The player reads `?t=` and `&end=` from its address, sets `currentTime` on `loadedmetadata`, shows the clip as a label and has "Play the clip again". It keeps playing past the clip end (the user may want the context).
 
 ## 11. Step-by-Step Build Plan
 
@@ -824,6 +834,13 @@ Login, library, upload, search and player. For streaming, return a Spring `Resou
 - A second user cannot see, search or play your videos.
 
 - The whole flow works in the browser.
+
+**Built.** Pages, player and FR-8 rename/tags/delete (details in 10.7). Checked in a real browser with
+`evaluation/browser_flow_check.py` (headless Edge driven over the DevTools protocol; output in
+`evaluation/results/browser_flow_check.txt`): upload with live progress, rename (a title with HTML is shown
+as text), text and photo search, the player starts at the clip and plays, filters by video, tag and date,
+a second user gets "not found" and no results, delete removes the row and both folders. The browser
+reported no script errors and no CSP violations.
 
 ### 11.4 Week 4: Quality, evaluation and presentation
 

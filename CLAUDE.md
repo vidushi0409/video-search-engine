@@ -120,7 +120,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 3.1 Text search, filters, clips and history
 - [x] 3.2 Search by photo
 - [x] 3.3 Login, CSRF, roles and ownership checks
-- [ ] 3.4 Web pages and video player
+- [x] 3.4 Web pages and video player
 
 **Week 4: Quality and evaluation**
 - [ ] 4.1 Remaining tests and coverage report
@@ -233,3 +233,16 @@ Add one dated line for each design change and each measured result.
   promoted account got the admin list on the same cookie. Both search checks rerun logged in as
   Asha on her own upload: results identical apart from timings. The old test user (id 1, video
   1) can no longer log in; only an ADMIN sees video 1.
+- 2026-12-22: **Web pages, player and FR-8 built** (DESIGN.md 10.7 "Built in step 3.4"). Thymeleaf
+  page shells + plain JS on the REST API; Bootstrap 5.3.8 as a Maven webjar (no CDN); a strict
+  Content-Security-Policy (`'self'` only, no inline code). Pages redirect to `/login`, the API still
+  answers 401. `PATCH /api/videos/{id}` renames and retags; `DELETE` refuses a running job (409) and
+  deletes the folders only after commit (a bulk JPQL delete, because the loaded job still pointed at
+  the video and Hibernate refused). 129 backend tests pass. Real browser run
+  (`evaluation/browser_flow_check.py`, headless Edge 159 over the DevTools protocol, output in
+  `evaluation/results/browser_flow_check.txt`): upload showed chunk 0/1/2 of 3, COMPLETED with 37
+  frames in 21 s; a title `<img src=x onerror=...>` showed as text and ran nothing; "a red circle" top
+  clip 0:15-0:30 (0.170), the player started there and was at 17.1 s and playing 2 s later; the red
+  circle drawing top clip 0:15-0:30 (0.797); video, tag and date filters work; Ben got "This video was
+  not found." and no results; delete removed the row and both folders. No script errors or CSP
+  violations. An injected inline handler was blocked by the CSP (it ran on a page without it).

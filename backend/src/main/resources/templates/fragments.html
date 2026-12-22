@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<!-- Shared pieces of every page. Bootstrap comes from the webjar in pom.xml (version 5.3.8). -->
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title} + ' · Video Search'">Video Search</title>
+  <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.8/css/bootstrap.min.css}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script th:src="@{/webjars/bootstrap/5.3.8/js/bootstrap.bundle.min.js}" defer></script>
+  <script th:src="@{/js/api.js}" defer></script>
+</head>
+<body>
+<nav th:fragment="navbar(active)" class="navbar navbar-expand-md bg-dark mb-4" data-bs-theme="dark">
+  <div class="container">
+    <a class="navbar-brand" th:href="@{/}">Video Search</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"
+            aria-controls="nav" aria-expanded="false" aria-label="Menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" th:classappend="${active == 'library'} ? 'active'"
+                                th:href="@{/}">Library</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${active == 'search'} ? 'active'"
+                                th:href="@{/search}">Search</a></li>
+      </ul>
+      <span class="navbar-text me-3" id="who"
+            th:text="${user.name()} + (${user.isAdmin()} ? ' (admin)' : '')">Name</span>
+      <button type="button" class="btn btn-outline-light btn-sm" id="logout">Log out</button>
+    </div>
+  </div>
+</nav>
+</body>
+</html>

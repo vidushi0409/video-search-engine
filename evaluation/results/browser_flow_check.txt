@@ -1,0 +1,49 @@
+Browser: Edg/159.0.4402.78 (headless), http://127.0.0.1:8080
+
+1. Open / without logging in
+   -> /login
+2. Register Chitra on the register page
+   register page says: An account with this email already exists. Log in instead. -> logging in instead
+   -> library; navbar shows: Chitra
+3. Upload sample.mp4 with a title and tags
+   video 6, 21 s; the status cell showed, in order:
+     PROCESSING 0% · starting
+     PROCESSING 0% · chunk 0 of 3
+     PROCESSING 33% · chunk 1 of 3
+     PROCESSING 67% · chunk 2 of 3
+     COMPLETED37 frames
+4. Edit: rename it to a title that tries to run a script, then back
+   title shown as text: '<img src=x onerror="window.__xss=1">'
+   the script ran: False; <img> elements in the row: 0
+   renamed back to: Garden sample
+5. Text search "a red circle" (all my videos)
+   6 clips · 953 ms
+   card: /videos/6?t=15&end=30  Garden sample 0:15 – 0:30 · score 0.170
+   card: /videos/6?t=105&end=135  Garden sample 1:45 – 2:15 · score 0.074
+   card: /videos/6?t=55&end=85  Garden sample 0:55 – 1:25 · score 0.071
+   thumbnails shown: 6 of 6
+6. Click the first card: the player
+   address: /videos/6?t=15&end=30
+   2 s after loading: at 17.1 s, playing True, 640x360, length 150 s, label "Clip 0:15 – 0:30"
+7. Photo search with a new drawing of a red circle (never in the video)
+   7 clips · 426 ms
+   card: /videos/6?t=15&end=30  Garden sample 0:15 – 0:30 · score 0.797
+8. Filters
+   /search?video=6 picks: Garden sample
+   tag "no-such-tag": No good match found.
+   tag "garden", uploaded up to 2000-01-01: No good match found.
+   tag "garden": 6 clips · 208 ms
+   recent searches (newest 3): ['a red circle', 'a red circle', 'a red circle']
+9. Log out; log in as ben@example.com
+   after Log out: /login
+   library rows: 0
+   opens /videos/6: "This video was not found."; player hidden: True
+   searches "a red circle": No good match found.
+10. chitra@example.com deletes the video in the library
+   confirm box: "Delete "Garden sample"? Its frames and thumbnails are deleted too." -> OK
+   row gone; storage/videos/6 exists: False; storage/thumbnails/6 exists: False
+
+Console errors, script errors and CSP violations the browser reported:
+   network: Failed to load resource: the server responded with a status of 404 () http://127.0.0.1:8080/favicon.ico
+   network: Failed to load resource: the server responded with a status of 409 () http://127.0.0.1:8080/api/auth/register
+   network: Failed to load resource: the server responded with a status of 404 () http://127.0.0.1:8080/api/videos/6

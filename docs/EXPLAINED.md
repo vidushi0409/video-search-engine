@@ -853,3 +853,91 @@ on, and use it to revise.
     (`findByIdAndOwnerId`); someone else's video answers 404, like one that does not exist.
 
 ---
+
+### Step 3.4: Web pages and video player
+
+- **What it adds:** the part a person actually uses: login and register pages, the library
+  (upload with a progress bar, Play, Search, Edit, Retry, Delete), the search page (text or photo,
+  filters, result cards, recent searches) and the player that starts at the clip. Also FR-8:
+  `PATCH /api/videos/{id}` (rename, tags) and `DELETE /api/videos/{id}`.
+- **Why the project needs it:** until now everything worked only through scripts. The design's
+  "done" check is "the whole flow works in the browser".
+- **How it works, with an example (real run in headless Edge):**
+  1. Opening `/` without a login sends the browser to `/login`. After logging in, Thymeleaf
+     sends the library page: the navbar with "Chitra" and an empty table.
+  2. `library.js` asks `GET /api/videos` and fills the table. Chitra picks `sample.mp4` and presses
+     Upload; `Api.upload` posts it with the CSRF header and shows the upload percentage. The new row
+     is asked about every 2 s: "chunk 0 of 3", "33%", "67%", then COMPLETED with 37 frames (21 s).
+  3. She renames the video to `<img src=x onerror="...">`. The title shows as those exact
+     characters; no picture element is made and nothing runs.
+  4. Search "a red circle": the first card is "0:15 – 0:30 · score 0.170" and links to
+     `/videos/6?t=15&end=30`. The player waits for `loadedmetadata`, jumps to 15 s and plays: 2 s
+     later it was at 17.1 s.
+  5. Ben logs in: empty library; `/videos/6` says "This video was not found."; his search finds nothing.
+  6. Chitra presses Delete and confirms: the row goes, and `storage/videos/6` and `thumbnails/6` are gone.
+- **Main files:**
+  - `controller/PageController.java`: the page addresses; puts the user (and video id) in the page.
+  - `templates/*.html`: `fragments.html` (shared head and navbar), `login`, `register`, `library`,
+    `search`, `player`, `error`. Only the shell; the data comes from the API.
+  - `static/js/api.js`: the one place that talks to the server (CSRF header, error messages, 401 to
+    `/login`), plus `el()` that builds elements safely. `auth.js`, `library.js`, `search.js`,
+    `player.js`: one per page. `static/css/app.css`: the few styles Bootstrap does not cover.
+  - `config/SecurityConfig.java`: the CSP header; pages redirect to `/login`, the API answers 401.
+  - `service/VideoService.java` `update` and `delete`; `VideoController` `PATCH` and `DELETE`;
+    `VideoRepository.deleteDirectly`; `dto/VideoUpdateRequest`.
+  - `pom.xml`: Bootstrap 5.3.8 as a webjar.
+  - Tests: `VideoManageTest` (5), `PageTest` (6). 129 in total.
+  - `evaluation/browser_flow_check.py`: clicks through the whole app in headless Edge.
+- **The most important code:**
+  ```javascript
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "text") node.textContent = value;          // text, never HTML
+      else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value);
+  ```
+  - Every title, tag, query and error message reaches the page through `text`, so `textContent`,
+    which never reads its value as HTML. No code anywhere sets `innerHTML`.
+  - Click handlers are real functions (`addEventListener`), not `onclick="..."` text, which the CSP
+    would block anyway.
+  ```java
+  videos.deleteDirectly(video.getId());                 // DELETE FROM Video v WHERE v.id = :id
+  TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      public void afterCommit() { storage.deleteFolder("videos/" + videoId); ... }
+  ```
+  - One SQL `DELETE`; the database removes the job and frames itself (`ON DELETE CASCADE`).
+  - Files are deleted only after the database change is final. If the transaction failed, the
+    files would still be there to match the rows.
+  - Before this, a running job is refused with 409, because the worker would keep writing frames.
+- **New terms:**
+  - *Thymeleaf:* fills HTML templates on the server; `th:text` escapes text the same way `textContent` does.
+  - *Webjar:* a front-end library (Bootstrap) packed as a Maven dependency and served by Spring
+    from `/webjars/...`, so it is versioned with the code and needs no internet.
+  - *CSP (Content-Security-Policy):* a header that tells the browser where scripts, styles,
+    pictures and videos may come from. Ours: only from our own server, and no inline code.
+  - *XSS (cross-site scripting):* text typed by one user running as code in another's browser.
+  - *`loadedmetadata`:* the video event that fires once the browser knows the length and size;
+    setting `currentTime` before it does not stick.
+  - *DevTools protocol:* the remote-control channel built into Edge and Chrome; the check script uses it.
+- **What the real run and tests found:**
+  - Delete first failed with 500 (`TransientPropertyValueException`): the loaded job still pointed
+    at the deleted video. Fixed with one JPQL `DELETE` that clears the loaded objects.
+  - The browser reported no script errors and no CSP violations. An `onerror` handler injected
+    straight into our page was blocked and reported by the CSP, and the same one ran on a page
+    without the header, so the CSP is a real second guard behind `textContent`.
+- **Why this way, and what else was possible:** server-made page shells plus small JavaScript files
+  that call the same REST API the scripts and tests use: one set of checks, no build step, nothing
+  to install. The alternative was a React or Vue front end: smoother for big apps, but a second
+  project with npm and a build, much more than five pages need. Filling every page fully with
+  Thymeleaf was the other option, but live progress and search without reloading need JavaScript anyway.
+- **Interview questions and answers:**
+  - *How do you stop XSS?* User text goes into the page only as text (`textContent`, `th:text`),
+    never as HTML. A strict CSP is the second layer: even if a mistake let HTML in, inline scripts
+    and handlers would not run.
+  - *Why can't deleting a video just delete the files first?* If the database delete then failed,
+    rows would point at missing files. So the rows go first, and the files only after the commit;
+    at worst an orphan folder is left and logged.
+
+---
+

@@ -29,13 +29,22 @@ import org.springframework.security.web.csrf.CsrfFilter;
  *       CsrfCookieFilter), which page scripts read and send back as the header X-XSRF-TOKEN;
  *       a plain HTML form sends Thymeleaf's hidden _csrf field instead. Another site can make the browser send our cookies, but it
  *       cannot read them, so it cannot send the header.</li>
- *   <li>Everything needs a login except register, login and logout; /api/admin/** needs the
- *       ADMIN role. Which videos a user may touch is checked in the services (owner).</li>
- *   <li>Errors are JSON: 401 "Log in first.", 403 for a missing CSRF token or role.</li>
+ *   <li>Everything needs a login except register, login and logout, the login and register
+ *       pages, and static files; /api/admin/** needs the ADMIN role. Which videos a user may
+ *       touch is checked in the services (owner).</li>
+ *   <li>API errors are JSON: 401 "Log in first.", 403 for a missing CSRF token or role. A page
+ *       asked for without a login redirects to /login instead.</li>
+ *   <li>A Content Security Policy lets the browser run scripts and styles only from our own
+ *       server, so even an injected {@code <script>} would not run.</li>
  * </ul>
  */
 @Configuration
 public class SecurityConfig {
+
+    /** img-src blob: is the preview of a chosen photo; data: is Bootstrap's built-in icons. */
+    static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self'; "
+            + "img-src 'self' blob: data:; media-src 'self'; object-src 'none'; base-uri 'self'; "
+            + "form-action 'self'; frame-ancestors 'none'";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -54,16 +63,24 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                                 "/api/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/login", "/register", "/css/**", "/js/**",
+                                "/webjars/**", "/favicon.ico").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint((request, response, e) ->
-                                problem(response, 401, "Unauthorized", "Log in first."))
+                        .authenticationEntryPoint((request, response, e) -> {
+                            if (request.getRequestURI().startsWith("/api/")) {
+                                problem(response, 401, "Unauthorized", "Log in first.");
+                            } else {
+                                response.sendRedirect("/login");
+                            }
+                        })
                         .accessDeniedHandler((request, response, e) -> problem(response, 403, "Forbidden",
                                 e instanceof CsrfException
                                         ? "The security token (CSRF) is missing or out of date. Reload the page and try again."
                                         : "You do not have permission to do this.")))
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CSP)))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class);
         return http.build();

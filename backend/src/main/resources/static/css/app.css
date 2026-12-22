@@ -1,0 +1,9 @@
+/* Small additions to Bootstrap. No inline styles anywhere: the Content Security Policy forbids them. */
+.auth-box { max-width: 420px; margin-top: 8vh; }
+.status-col { min-width: 220px; }
+.thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #222; }
+.photo-preview { height: 56px; border-radius: 4px; border: 1px solid var(--bs-border-color); }
+.clip-card { text-decoration: none; color: inherit; }
+.clip-card:hover .card, .clip-card:focus .card { border-color: var(--bs-primary); }
+.progress { height: 6px; }
+video { max-height: 70vh; }

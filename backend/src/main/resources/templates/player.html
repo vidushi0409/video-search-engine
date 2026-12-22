@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Player')}"></head>
+<body>
+<nav th:replace="~{fragments :: navbar('')}"></nav>
+<main class="container mb-5" id="player-page" th:attr="data-video-id=${videoId}">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    <a href="#" id="back" class="btn btn-outline-secondary btn-sm">&larr; Back</a>
+    <h1 class="h4 mb-0" id="video-title">Video</h1>
+  </div>
+  <div class="alert alert-danger d-none" id="error" role="alert"></div>
+  <div id="player-box">
+    <video id="player" class="w-100 bg-black rounded" controls preload="metadata"></video>
+    <div class="d-flex align-items-center gap-3 mt-2 d-none" id="clip-bar">
+      <span class="badge text-bg-primary" id="clip-label"></span>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="replay">Play the clip again</button>
+    </div>
+  </div>
+</main>
+<script th:src="@{/js/player.js}" defer></script>
+</body>
+</html>
