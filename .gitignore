@@ -12,6 +12,9 @@ journal/
 # Videos and thumbnails
 storage/
 
+# Downloaded AI models
+models/
+
 # Python
 __pycache__/
 *.pyc

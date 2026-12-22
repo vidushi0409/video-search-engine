@@ -21,6 +21,8 @@ THUMB_WIDTH = 320
 # VIDEOSEARCH_STORAGE can point somewhere else (tests use this).
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STORAGE_DIR = Path(os.environ.get("VIDEOSEARCH_STORAGE", REPO_ROOT / "storage")).resolve()
+# Downloaded model files (about 1.5 GB), kept inside the project folder and out of Git.
+MODEL_CACHE_DIR = Path(os.environ.get("VIDEOSEARCH_MODELS", REPO_ROOT / "models")).resolve()
 
 # --- FFmpeg ---
 FFMPEG = os.environ.get("FFMPEG_BIN", "ffmpeg")

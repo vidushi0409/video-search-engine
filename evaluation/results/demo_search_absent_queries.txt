@@ -1,0 +1,21 @@
+Video: sample.mp4
+Model hf-hub:timm/ViT-B-16-SigLIP2 on cpu, loaded in 19.2 s
+  chunk 0 (0-60 s): 60 sampled, 8 kept, embedded in 3.7 s
+  chunk 1 (60-120 s): 60 sampled, 7 kept, embedded in 2.9 s
+  chunk 2 (120-150 s): 30 sampled, 22 kept, embedded in 8.8 s
+Indexed 37 of 150 frames: reading + skipping 3.1 s, embedding 15.5 s (0.42 s per frame), 7.4 s per minute of video
+
+Query: "an elephant"
+  1.    0.0 -   10.0 s   score 0.0573
+  2.   75.0 -   85.0 s   score 0.0565
+  3.  105.0 -  115.0 s   score 0.0560
+
+Query: "a person riding a bicycle"
+  1.  123.0 -  124.0 s   score 0.0472
+  2.  128.0 -  129.0 s   score 0.0472
+  3.  132.0 -  133.0 s   score 0.0464
+
+Query: "a yellow star"
+  1.   25.0 -   30.0 s   score 0.0552
+  2.   15.0 -   25.0 s   score 0.0541
+  3.   45.0 -   55.0 s   score 0.0469

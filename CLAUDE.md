@@ -97,7 +97,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 1.1 Project folders, `.gitignore`, Git, conda environment, `requirements.txt`, FFmpeg
 - [x] 1.2 Synthetic sample video with known scene times
 - [x] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
-- [ ] 1.4 SigLIP 2 and a first command-line search
+- [x] 1.4 SigLIP 2 and a first command-line search
 - [ ] 1.5 The five FastAPI endpoints
 - [ ] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
 
@@ -139,3 +139,9 @@ Add one dated line for each design change and each measured result.
   Still scene kept at 75/85/95/105/115 s; the small object kept every second. A slow light
   change added up and kept one extra frame (145 s). Output in
   `evaluation/results/frame_skipping_sample_video.txt`.
+- 2026-12-22: OpenCLIP 4.3.0 checked: `create_model_from_pretrained`, `get_tokenizer` and
+  `encode_image/encode_text(normalize=True)` work as in DESIGN.md 8.4; no change needed.
+  Model cached in `models/` (1.43 GB, gitignored). Model is loaded on first use, not at import.
+- 2026-12-22: First search on the sample video (B/16, CPU): all 5 queries have both top
+  results right; right scores 0.13-0.18, best wrong 0.054-0.095. Absent queries score at most
+  0.057. Load 20-30 s, 0.42-0.46 s per frame. Output in `evaluation/results/demo_search_*.txt`.

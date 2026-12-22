@@ -191,3 +191,77 @@ on, and use it to revise.
 
 ---
 
+### Step 1.4: SigLIP 2 and a first search
+
+- **What it adds:** `app/embeddings.py` loads SigLIP 2 B/16 once and turns images and
+  sentences into 768 numbers each. `scripts/demo_search.py` joins every piece built so far:
+  read chunks, skip frames, embed frames, embed the query, rank frames by similarity.
+- **Why the project needs it:** this is the core idea. If a sentence finds the right moment in
+  a video, the whole approach works; everything after this (API, database, pages) only makes
+  it usable and reliable.
+- **How it works, with an example:** query "a red circle".
+  1. The 37 kept frames of `sample.mp4` are embedded: a (37, 768) table of numbers.
+  2. The sentence is tokenized (split into word pieces the model knows) and embedded: 768
+     numbers.
+  3. Each frame's score is the dot product of its 768 numbers with the query's 768 numbers.
+     Because every vector has length 1, this is the cosine similarity.
+  4. Sorting by score: the frames at 15-25 s (0.170) and 25-30 s (0.167) come first. The best
+     wrong frame scores only 0.074.
+
+  Real results (`evaluation/results/demo_search_sample_video.txt`):
+
+  | Query | Answer | Top 2 | Top-2 score | Best wrong score |
+  |---|---|---|---|---|
+  | a red circle | 15-30 s | both right | 0.170 / 0.167 | 0.074 |
+  | a blue square | 30-45 s | both right | 0.154 / 0.153 | 0.075 |
+  | a green triangle | 45-60 s | both right | 0.176 / 0.175 | 0.054 |
+  | the word STOP | 60-75 s | both right | 0.176 / 0.175 | 0.095 (red circle) |
+  | a small dark figure walking | 120-140 s | all top 5 right | 0.131 | - |
+
+  Queries with no answer in the video (`demo_search_absent_queries.txt`) score at most
+  0.057 ("an elephant"), 0.047 ("a person riding a bicycle") and 0.055 ("a yellow star").
+  Speed on this laptop's CPU: model load about 20-30 s, 0.42-0.46 s per frame, about 8 s per
+  minute of the sample video (it keeps few frames; real footage will keep more).
+
+- **Main files:**
+  - `app/embeddings.py`: `Embedder` (model, preprocessing, tokenizer), `embed_images`,
+    `embed_text`, and `get_embedder()`, which loads the model only once.
+  - `scripts/demo_search.py`: the command-line search, marking each result right or wrong
+    with the answer key.
+  - `tests/test_embeddings.py`: 7 tests, skipped when the model is not downloaded.
+  - `app/config.py`: new `MODEL_CACHE_DIR`, the `models/` folder (1.43 GB, not in Git).
+- **The most important code:**
+  ```python
+  batch = torch.stack([self.preprocess(im) for im in images[i:i + batch_size]])
+  parts.append(self.model.encode_image(batch.to(self.device), normalize=True).cpu())
+  ```
+  - `self.preprocess(im)`: resizes the frame to 224 x 224 and scales the colours exactly the
+    way the model was trained.
+  - `torch.stack(...)`: puts 8 images together into one batch; the model handles a batch
+    faster than 8 single images, and 8 keeps memory low.
+  - `normalize=True`: makes every vector length 1, so similarity becomes a simple dot product.
+  ```python
+  scores = embeddings @ q
+  ```
+  - One matrix multiplication scores all 37 frames against the query at once.
+- **New terms:**
+  - *Tokenizer:* splits text into pieces the model has a number for.
+  - *Batch:* several inputs processed together in one go.
+  - *Inference:* using a trained model, without training it (`torch.inference_mode()`).
+  - *Normalize:* scale a vector to length 1, keeping its direction.
+  - *Lazy loading:* loading the model on first use instead of when the file is imported.
+- **Why this way, and what else was possible:** the model is loaded on first use, not when
+  the module is imported as in the design, so tests and scripts that never need it stay fast;
+  the effect is the same (loaded once, then kept). The alternative would load 1.4 GB even to
+  run a frame-skipping test.
+- **Something to notice:** "the word STOP" ranks the red circle third. The model links STOP
+  with red, probably from millions of red stop signs. The model knows meaning, not only shapes.
+- **Interview questions and answers:**
+  - *Why is the similarity a dot product?* Both vectors have length 1, and for vectors of
+    length 1 the cosine of the angle between them equals their dot product.
+  - *What is a good score?* Scores only rank results; 0.17 is not "17% sure". On the sample
+    video real matches scored 0.13-0.18 and absent things at most 0.057, so a minimum score
+    can separate them. That minimum is chosen later with the tuning queries.
+
+---
+
