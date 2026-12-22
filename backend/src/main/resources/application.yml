@@ -9,6 +9,10 @@ server:
 spring:
   application:
     name: backend
+  config:
+    # Local secrets (DB_PASSWORD=..., later JWT_SECRET=...) from backend/.env, which is not in
+    # Git. "optional:" means a missing file is fine; real environment variables still win.
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/videosearch}
     username: ${DB_USER:postgres}          # the Windows installer's default user

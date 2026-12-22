@@ -107,7 +107,7 @@ PostgreSQL + pgvector       storage/ folder (videos + thumbnails)  <---------+
 | Maven | Not needed: the generated project includes the Maven wrapper (`./mvnw`). |
 | Python | Anaconda or Miniconda, with a separate environment (below). |
 | FFmpeg | **Required.** It cuts chunks, reads frames and converts videos: `brew install ffmpeg`. |
-| Database | PostgreSQL 18 or 19 with pgvector 1.0 (below). |
+| Database | Mac: PostgreSQL 18 or 19 with pgvector 1.0. Windows (this build): PostgreSQL 16 with pgvector 0.8.6 from conda-forge (below). |
 | Disk | About 1.5 GB for the SigLIP 2 model, plus Python packages and your videos. Keep 10 GB free. |
 | Editor | VS Code with Claude, Extension Pack for Java, Spring Boot Extension Pack and Python. |
 
@@ -132,6 +132,22 @@ createdb videosearch
 psql videosearch -c "CREATE EXTENSION IF NOT EXISTS vector;"
 psql videosearch -c "SELECT '[1,2,3]'::vector;"          # should print [1,2,3]
 ```
+
+**On Windows (used for this build, decided 22 December 2026).** There is no ready-made
+pgvector 1.0 for Windows that installs without admin rights. conda-forge has pgvector 0.8.6,
+built for PostgreSQL 16, so the database runs from its own conda environment on D:. Everything
+this project needs works the same in 0.8.6, with one extra setting in the search (Section 9.2).
+
+```powershell
+conda create -p D:\conda\envs\videosearch-db -c conda-forge --override-channels postgresql=16 pgvector=0.8.6
+initdb -D D:\postgres\videosearch-16 -U postgres --pwfile=<file> --auth=scram-sha-256 -E UTF8 --locale=C
+powershell -File tools\db.ps1 start        # also: stop, status, psql
+createdb -h 127.0.0.1 -U postgres videosearch
+```
+
+The random `postgres` password lives in `backend/.env` (`DB_PASSWORD=...`, not in Git), which
+Spring Boot reads with `spring.config.import: optional:file:.env[.properties]`. The server
+listens only on localhost.
 
 ### 4.4 Secret for login tokens
 
@@ -486,7 +502,7 @@ LIMIT 200;
 
 - Build the optional lines in Java, but never paste user text into the SQL. Pass every value as a parameter, using `NamedParameterJdbcTemplate`.
 
-- Filters are applied *after* the index finds candidates. pgvector 1.0 keeps scanning until it has enough rows. On versions 0.8 to 0.9, first turn this on with `SET LOCAL hnsw.iterative_scan = strict_order;`
+- Filters are applied *after* the index finds candidates. pgvector 1.0 keeps scanning until it has enough rows. On versions 0.8 to 0.9, first turn this on with `SET LOCAL hnsw.iterative_scan = strict_order;` **This build uses pgvector 0.8.6, so this line is required** (in the same transaction as `ef_search`).
 
 - Use JDBC, not JPA, for `frames`, and insert each chunk with `batchUpdate`.
 
@@ -499,7 +515,7 @@ LIMIT 200;
     spring:
       datasource:
         url: jdbc:postgresql://localhost:5432/videosearch
-        username: ${DB_USER:${USER}}       # Homebrew uses your Mac user name
+        username: ${DB_USER:postgres}      # Windows default; on a Mac Homebrew uses your user name
         password: ${DB_PASSWORD:}
       jpa:
         hibernate:

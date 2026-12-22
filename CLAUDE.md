@@ -62,7 +62,7 @@ example. If they say "skip", move on, but still update `docs/EXPLAINED.md`.
 | AI service | Python 3.11, FastAPI, OpenCLIP, PyTorch, FFmpeg |
 | Model | SigLIP 2 B/16, `hf-hub:timm/ViT-B-16-SigLIP2`, **768** dimensions |
 | Baseline | CLIP B/32, 512 dimensions, used only in the evaluation script |
-| Database | PostgreSQL 18 with pgvector 1.0 |
+| Database | PostgreSQL 16 with pgvector 0.8.6 (conda-forge, Windows); the design's Mac setup is 18 with 1.0 |
 
 Java owns users, data, jobs, search logic and pages. Python only does AI and video
 work. They talk over REST on `127.0.0.1` and share the `storage/` folder.
@@ -91,6 +91,12 @@ pytest
 
 On this Windows machine: JDK 21 is at `D:\jdk\jdk-21` (`JAVA_HOME`, user variable), Maven
 libraries in `D:\maven\repository` (`~/.m2/settings.xml`), FFmpeg and `gh` from winget.
+
+```powershell
+# Database (PostgreSQL 16 + pgvector 0.8.6, conda env D:\conda\envs\videosearch-db,
+# data in D:\postgres\videosearch-16, password in backend/.env). It does not start by itself.
+powershell -File tools\db.ps1 start     # also: stop, status, psql
+```
 
 ## Progress
 
@@ -167,4 +173,9 @@ Add one dated line for each design change and each measured result.
   the alternative). `DB_USER` defaults to `postgres` (Windows), not the Mac user name.
   `AppProperties` validates the `app.*` settings at start-up.
 - 2026-12-22: conda-forge has PostgreSQL 18 for win-64, but pgvector only up to 0.8.6 and only
-  built for PostgreSQL 16. Decide the database setup at step 2.2.
+  built for PostgreSQL 16.
+- 2026-12-22: **Decision: PostgreSQL 16.15 + pgvector 0.8.6** in conda env
+  `D:\conda\envs\videosearch-db` (no admin needed), data `D:\postgres\videosearch-16`, localhost
+  only, scram-sha-256 password in `backend/.env`. Search must `SET LOCAL hnsw.iterative_scan =
+  strict_order`. Checked: HNSW index used on 2,000 x 768 test vectors; Spring Boot connects and
+  Flyway runs (6 backend tests pass). DESIGN.md 4.1, 4.3, 9.2 and 10.1 updated.
