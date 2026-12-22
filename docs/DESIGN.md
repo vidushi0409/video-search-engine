@@ -609,6 +609,10 @@ Input: up to 200 matching frames. Output: the top K clips.
 
 > **Why not simply join all neighbouring matches?** In a short video almost every frame is among the 200 results, so everything would join into one long clip. In a test with a 10-minute video, simple joining returned one 600-second clip. This method returned the two real events (100–120 s and 400–410 s) as the top two clips.
 
+**Built in step 3.1.** `ClipBuilder` gives exactly the same clips as this reference on fixed test data (checked by running the Python below unchanged; `ClipBuilderTest`). Clips can touch: a seed more than `gap` after a finished clip may grow back up to it. Measured on the sample video (`evaluation/results/api_search_sample_video.txt`): for "a small dark figure walking" the still scene before the figure scores within 0.03 of it, so the top clip grew to 95–125 s with only 5 s inside the answer. `clip-margin` is tuned with the tuning queries in step 4.2.
+
+Search details: the query embedding also passes the model check (10.3); AI-service problems answer 503 with the reason; dates are whole days in the server's time zone; the history keeps every search and shows the latest 20; `topK` is 1 to 50 (default 10).
+
 **Reference code** (run on synthetic data). Port it to Java for `ClipBuilder`, and use it as it is in `evaluation/compare_models.py`:
 
 ```python

@@ -3,6 +3,8 @@ package com.videosearch.service;
 import com.videosearch.config.AppProperties;
 import com.videosearch.dto.AiHealth;
 import com.videosearch.dto.ChunkResult;
+import com.videosearch.dto.Embedding;
+import com.videosearch.dto.NewFrame;
 import com.videosearch.dto.PreparedVideo;
 import com.videosearch.exception.AiServiceException;
 import java.net.http.HttpClient;
@@ -31,8 +33,8 @@ public class AiServiceClient {
 
     /** Giving up on connecting: the service runs on this computer, so this is quick. */
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
-    /** /health is instant once the service is up. */
-    static final Duration HEALTH_TIMEOUT = Duration.ofSeconds(10);
+    /** /health and /embed-text take well under a second once the service is up. */
+    static final Duration QUICK_TIMEOUT = Duration.ofSeconds(10);
     /** One chunk: up to 60 frames at about 0.4 s each on this laptop, plus a big margin. */
     static final Duration CHUNK_TIMEOUT = Duration.ofMinutes(10);
     /** Converting a long phone video to MP4 on a CPU can take many minutes. */
@@ -43,7 +45,7 @@ public class AiServiceClient {
     private static final Pattern MSG = Pattern.compile("\"msg\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     private final String baseUrl;
-    private final RestClient health;
+    private final RestClient quick;
     private final RestClient chunks;
     private final RestClient prepare;
 
@@ -59,7 +61,7 @@ public class AiServiceClient {
 
     AiServiceClient(RestClient.Builder builder, AppProperties props) {
         this.baseUrl = props.aiServiceUrl();
-        this.health = client(builder, HEALTH_TIMEOUT);
+        this.quick = client(builder, QUICK_TIMEOUT);
         this.chunks = client(builder, CHUNK_TIMEOUT);
         this.prepare = client(builder, PREPARE_TIMEOUT);
     }
@@ -75,7 +77,21 @@ public class AiServiceClient {
     }
 
     public AiHealth health() {
-        return call("health", () -> health.get().uri("/health").retrieve().body(AiHealth.class));
+        return call("health", () -> quick.get().uri("/health").retrieve().body(AiHealth.class));
+    }
+
+    /** The embedding of a text query, checked to have 768 numbers. */
+    public float[] embedText(String text) {
+        Embedding result = call("embed-text", () -> quick.post().uri("/embed-text")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("text", text))
+                .retrieve().body(Embedding.class));
+        if (result.embedding() == null || result.embedding().length != NewFrame.EMBEDDING_DIMENSIONS) {
+            throw new AiServiceException("The AI service returned an embedding of "
+                    + (result.embedding() == null ? 0 : result.embedding().length)
+                    + " numbers; expected " + NewFrame.EMBEDDING_DIMENSIONS + ".");
+        }
+        return result.embedding();
     }
 
     /** Reads the duration and converts the video to a browser-playable MP4 if needed. */

@@ -2,14 +2,11 @@ package com.videosearch.service;
 
 import com.videosearch.config.AppProperties;
 import com.videosearch.config.AsyncConfig;
-import com.videosearch.dto.AiHealth;
 import com.videosearch.dto.ChunkResult;
-import com.videosearch.dto.NewFrame;
 import com.videosearch.dto.PreparedVideo;
 import com.videosearch.entity.JobStatus;
 import com.videosearch.entity.ProcessingJob;
 import com.videosearch.entity.Video;
-import com.videosearch.exception.AiServiceException;
 import com.videosearch.repository.ProcessingJobRepository;
 import java.time.Instant;
 import org.slf4j.Logger;
@@ -36,14 +33,16 @@ public class ProcessingService {
     private final ProcessingJobRepository jobs;
     private final AiServiceClient ai;
     private final ChunkStore chunkStore;
+    private final ModelGuard modelGuard;
     private final AppProperties props;
     private final TransactionTemplate tx;
 
     public ProcessingService(ProcessingJobRepository jobs, AiServiceClient ai, ChunkStore chunkStore,
-            AppProperties props, PlatformTransactionManager transactionManager) {
+            ModelGuard modelGuard, AppProperties props, PlatformTransactionManager transactionManager) {
         this.jobs = jobs;
         this.ai = ai;
         this.chunkStore = chunkStore;
+        this.modelGuard = modelGuard;
         this.props = props;
         this.tx = new TransactionTemplate(transactionManager);
     }
@@ -62,13 +61,13 @@ public class ProcessingService {
         }
         log.info("Job {}: processing video {} from chunk {}", jobId, work.videoId, work.chunksDone);
         try {
-            checkModel();
+            modelGuard.check();
             if (work.playablePath == null || work.durationSec == null) {
                 work = prepare(jobId, work);
             }
             ChunkPlan plan = new ChunkPlan(work.durationSec, props.chunkSeconds());
             for (int i = work.chunksDone; i < plan.count(); i++) {
-                checkModel();           // the AI service may have been restarted with another model
+                modelGuard.check();     // the AI service may have been restarted with another model
                 double start = plan.start(i);
                 double end = plan.end(i);
                 ChunkResult result = ai.processChunk(work.videoId, work.playablePath, start, end);
@@ -119,25 +118,6 @@ public class ProcessingService {
                 plan.count(), prepared.converted());
         return new Work(work.videoId, work.originalPath, prepared.playablePath(),
                 prepared.durationSec(), work.chunksDone);
-    }
-
-    /**
-     * Stops the job if the AI service runs another model than the one this database holds:
-     * embeddings of two models cannot be compared, even when both have 768 numbers.
-     */
-    void checkModel() {
-        AiHealth health = ai.health();
-        String expected = props.embeddingModel();
-        if (!expected.equals(health.model())) {
-            throw new AiServiceException("The AI service uses model " + health.model()
-                    + ", but this database holds embeddings from " + expected
-                    + ". Embeddings of two models cannot be mixed: start the AI service with "
-                    + expected + ", or change app.embedding-model and process every video again.");
-        }
-        if (health.embedDim() != NewFrame.EMBEDDING_DIMENSIONS) {
-            throw new AiServiceException("The AI service makes embeddings of " + health.embedDim()
-                    + " numbers; the database expects " + NewFrame.EMBEDDING_DIMENSIONS + ".");
-        }
     }
 
     private void finish(long jobId) {

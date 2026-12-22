@@ -117,7 +117,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 2.4 Progress, retry and restart recovery
 
 **Week 3: Search, login and pages**
-- [ ] 3.1 Text search, filters, clips and history
+- [x] 3.1 Text search, filters, clips and history
 - [ ] 3.2 Search by photo
 - [ ] 3.3 Login, CSRF, roles and ownership checks
 - [ ] 3.4 Web pages and video player
@@ -205,3 +205,12 @@ Add one dated line for each design change and each measured result.
   after chunk 1 -> job left PROCESSING 1/3; on restart "Recovering 1 unfinished job(s): [6]",
   continued from chunk 1 -> 37 frames, 37 distinct. The real database now holds 6 copies of the
   sample video (ids 1-6), all COMPLETED.
+- 2026-12-22: Test videos cleared (tables emptied, `storage/videos/1-6` and `thumbnails/1-6`
+  deleted; test user and the sample source files kept). Sample re-uploaded as video 1.
+- 2026-12-22: Text search works end to end (`evaluation/api_search_check.py`, output in
+  `evaluation/results/api_search_sample_video.txt`): top clip right for 5 of 5 sample queries,
+  same scores as Week 1; 4 top clips 100% inside the answer, "a small dark figure walking" only
+  17% (clip 95-125 s grew over the still scene, which scores within `clip-margin` 0.03 of the
+  figure): tune `clip-margin` in step 4.2. Absent queries best 0.047-0.057 (min-text-score still
+  0.0, so no "No good match" yet). Latency 228-250 ms warm (first search 753 ms). ClipBuilder
+  gives exactly the Python reference's clips on fixed data. 94 backend tests pass.

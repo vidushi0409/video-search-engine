@@ -43,6 +43,7 @@ public class FakeAiService implements AutoCloseable {
         server.createContext("/health", this::health);
         server.createContext("/prepare-video", this::prepare);
         server.createContext("/process-chunk", this::chunk);
+        server.createContext("/embed-text", this::embedText);
         server.start();
         reset();
     }
@@ -97,6 +98,21 @@ public class FakeAiService implements AutoCloseable {
         }
         send(ex, 200, "{\"frames_sampled\":" + Math.round(end - start) + ",\"frames_kept\":" + kept
                 + ",\"frames\":[" + frames + "]}");
+    }
+
+    /**
+     * "axis 60" gives a vector pointing along axis 60, so it matches the fake frame at 60 s
+     * exactly (score 1) and every other frame not at all (score 0). "crash" gives a 500.
+     */
+    private void embedText(HttpExchange ex) throws IOException {
+        String text = text(read(ex), "text");
+        if (text.contains("crash")) {
+            send(ex, 500, "{\"detail\":\"model crashed\"}");
+            return;
+        }
+        Matcher m = Pattern.compile("axis (\\d+)").matcher(text);
+        int axis = m.find() ? Integer.parseInt(m.group(1)) % 768 : 0;
+        send(ex, 200, "{\"embedding\":" + axis(axis) + ",\"dim\":768}");
     }
 
     private static String axis(int index) {

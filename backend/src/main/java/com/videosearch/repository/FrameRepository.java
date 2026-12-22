@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -78,6 +79,15 @@ public class FrameRepository {
         return jdbc.update(
                 "DELETE FROM frames WHERE video_id = ? AND start_sec >= ? AND start_sec < ?",
                 videoId, startSec, endSec);
+    }
+
+    /** The thumbnail of a frame, only if the frame's video belongs to this user. */
+    public Optional<String> findThumbnailPath(long frameId, long ownerId) {
+        List<String> paths = jdbc.queryForList("""
+                SELECT f.thumbnail_path FROM frames f JOIN videos v ON v.id = f.video_id
+                WHERE f.id = ? AND v.owner_id = ?
+                """, String.class, frameId, ownerId);
+        return paths.stream().findFirst();
     }
 
     public long countByVideo(long videoId) {

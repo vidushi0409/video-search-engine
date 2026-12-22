@@ -1,0 +1,35 @@
+POST /api/search on video 1 (sample.mp4), top 3 clips per query
+
+Query: "a red circle"   (answer: 15-30 s)   250 ms
+  1.    15.0 -    30.0 s   score 0.1699  right (15 of 15 s inside the answer)
+  2.   105.0 -   135.0 s   score 0.0743  wrong (long_still)
+  3.    55.0 -    85.0 s   score 0.0708  wrong (stop_word)
+
+Query: "a blue square"   (answer: 30-45 s)   243 ms
+  1.    30.0 -    45.0 s   score 0.1538  right (15 of 15 s inside the answer)
+  2.    95.0 -   125.0 s   score 0.0754  wrong (long_still)
+  3.     0.0 -    30.0 s   score 0.0720  wrong (empty_room)
+
+Query: "a green triangle"   (answer: 45-60 s)   230 ms
+  1.    45.0 -    60.0 s   score 0.1758  right (15 of 15 s inside the answer)
+  2.     0.0 -    30.0 s   score 0.0539  wrong (empty_room)
+  3.   105.0 -   135.0 s   score 0.0539  wrong (long_still)
+
+Query: "the word STOP"   (answer: 60-75 s)   240 ms
+  1.    60.0 -    75.0 s   score 0.1763  right (15 of 15 s inside the answer)
+  2.     0.0 -    30.0 s   score 0.0949  wrong (empty_room)
+  3.   105.0 -   135.0 s   score 0.0866  wrong (long_still)
+
+Query: "a small dark figure walking"   (answer: 120-140 s)   235 ms
+  1.    95.0 -   125.0 s   score 0.1309  right (5 of 30 s inside the answer)
+  2.   125.0 -   150.0 s   score 0.1300  right (15 of 25 s inside the answer)
+  3.     0.0 -    30.0 s   score 0.1076  wrong (empty_room)
+
+Queries for things that are not in the video:
+  "an elephant": best clip 0.0-30.0 s, score 0.0573, noGoodMatch=False, 228 ms
+  "a person riding a bicycle": best clip 95.0-125.0 s, score 0.0472, noGoodMatch=False, 238 ms
+  "a yellow star": best clip 0.0-30.0 s, score 0.0552, noGoodMatch=False, 243 ms
+
+Top clip right (overlaps the answer): 5 of 5 queries
+Share of each right top clip inside the answer: 100%, 100%, 100%, 100%, 17%
+Search latency (embedding + database + clips): 228-250 ms, median 240 ms

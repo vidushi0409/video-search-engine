@@ -645,3 +645,73 @@ on, and use it to revise.
     404 reveals nothing.
 
 ---
+
+### Step 3.1: Text search, filters, clips and history
+
+- **What it adds:** `POST /api/search` (type a sentence, get the best clips of your own videos),
+  `GET /api/search/history` (your latest 20 searches) and `GET /api/frames/{id}/thumbnail` (the
+  picture for a clip). Optional filters: some videos only, a tag, an upload date range, how many
+  clips (`topK`, 1-50, default 10).
+- **Why the project needs it:** this is the search engine itself. Everything before it only got
+  the frames into the database.
+- **How it works, with an example (real run on the sample video):**
+  1. `{"query": "a red circle"}` arrives. It is checked (not empty, at most 500 characters).
+  2. `ModelGuard` asks Python's `/health` which model is loaded: it must be the frames' model.
+  3. Python's `/embed-text` turns the sentence into 768 numbers (about 0.2 s).
+  4. `FrameRepository.search` asks pgvector for the 200 most similar frames of this user
+     (HNSW index, with the filters in the same SQL).
+  5. `ClipBuilder` turns those frames into clips: the best frame at 15 s (score 0.1699) starts a
+     clip, which grows over neighbours up to 3 s away that score at most 0.03 lower:
+     clip **15-30 s**, exactly the red circle scene.
+  6. The search is saved in the history, and the answer is sent:
+     `{"latencyMs": 250, "noGoodMatch": false, "clips": [{"startSec": 15, "endSec": 30,
+     "score": 0.1699, "thumbnailUrl": "/api/frames/3/thumbnail", ...}, ...]}`.
+  - `evaluation/api_search_check.py` (output in `evaluation/results/api_search_sample_video.txt`):
+    top clip right for 5 of 5 queries; four clips lie fully inside the answer; latency
+    228-250 ms (the first search 753 ms).
+- **Main files:**
+  - `service/SearchService.java`: checks the request, runs steps 2-6, builds the response.
+  - `service/ClipBuilder.java`: frames to clips, a direct port of the Python in DESIGN.md 10.4.
+  - `service/ModelGuard.java`: the model check, now shared by processing and search.
+  - `controller/SearchController.java`, `controller/FrameController.java`.
+  - `dto/SearchRequest`, `SearchResponse`, `ClipResponse`, `HistoryResponse`, `Embedding`.
+  - `exception/GlobalExceptionHandler.java`: now based on Spring's `ResponseEntityExceptionHandler`;
+    AI-service problems answer 503.
+  - Tests: `ClipBuilderTest` (9, one compares with the Python reference's output),
+    `SearchApiTest` (7). 94 backend tests in total.
+- **The most important code:**
+  ```java
+  modelGuard.check();                       // the query must come from the frames' model
+  float[] embedding = ai.embedText(query);
+  List<FrameMatch> hits = frames.search(embedding, filter, 200);
+  List<Clip> clips = ClipBuilder.build(hits, topK, margin, gap, maxLen, minTextScore);
+  ```
+  - The model check is needed here too: a B/32 query vector has 768 numbers like B/16, so the
+    database would answer, but with meaningless scores.
+  - In `ClipBuilder`, seeds are taken best first. A neighbour joins only if
+    `h.score() >= best - margin` and the clip stays `<= maxLen`; frames already in a clip are
+    never used twice.
+  - Why not simply join all matches that touch? In a short video nearly every frame is in the
+    200 results, so everything would join into one 150-second "clip".
+- **New terms:**
+  - *Query embedding:* the 768 numbers for the search sentence, compared with every frame's.
+  - *Clip margin / gap:* how much worse (0.03) and how far away (3 s) a frame may be to join a clip.
+  - *503 Service Unavailable:* our server is fine, but something it depends on (Python) is not.
+  - *ResponseEntityExceptionHandler:* Spring's base class that already turns its own errors
+    (broken JSON, unknown URL, file too large) into proper answers.
+- **What the real run showed:** for "a small dark figure walking" the top clip was 95-125 s with
+  only 5 of its 30 s in the answer: the still scene before the figure scores within 0.03 of it.
+  `clip-margin` and `min-text-score` are tuned on the 20 tuning queries in step 4.2. Until then
+  absent things ("an elephant", best 0.057) still return clips, because `min-text-score` is 0.0.
+- **Why this way, and what else was possible:** clips are built in Java from 200 database
+  results, so the database does the heavy part (the index) and the clip rules stay easy to test
+  without a database. The alternative, building clips in SQL with window functions, is harder to
+  read and test, and the rules would be written twice (SQL and the Python evaluation script).
+- **Interview questions and answers:**
+  - *How does a typed sentence find a moment in a video?* SigLIP 2 turns the sentence into 768
+    numbers in the same space as the frame pictures; pgvector finds the frames with the most
+    similar numbers, and nearby good frames are joined into a clip.
+  - *Why can't you just return the top 10 frames?* Neighbouring frames of one scene would fill
+    all 10 places; clips show each moment once, with a start and an end to play.
+
+---
