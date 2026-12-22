@@ -589,6 +589,8 @@ for (int i = job.getChunksDone(); i < job.getChunksTotal(); i++) {
 
 - **HTTP/1.1 to Python.** Java's `HttpClient` tries to upgrade plain HTTP to HTTP/2 (`Upgrade: h2c`); uvicorn does not support that and drops the request body. `AiServiceClient` therefore uses HTTP/1.1.
 
+- **Retry and recovery (built in step 2.4).** `POST /api/jobs/{id}/retry` accepts only FAILED jobs (otherwise 409), sets them QUEUED and continues from `chunks_done`. `JobRecovery` runs on `ApplicationReadyEvent`, sets QUEUED and PROCESSING jobs to QUEUED, and hands them to the worker in id order. A job or video of another user gives 404, the same as one that does not exist. `GET /api/videos/{id}/stream` was built in step 2.4 (not 3.4) to check that converted videos play; Spring answers `Range` requests with 206, so the player can jump.
+
 - **Until login exists (step 3.3):** uploads belong to one built-in test user (`TestUserProvider`), every request is allowed and CSRF is off (`SecurityConfig`), and `server.address: 127.0.0.1` keeps the application off the network.
 
 ### 10.4 Building clips

@@ -114,7 +114,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 2.1 Create the project
 - [x] 2.2 Database schema, entities, repositories
 - [x] 2.3 Upload and chunked background processing (one test user until 3.3)
-- [ ] 2.4 Progress, retry and restart recovery
+- [x] 2.4 Progress, retry and restart recovery
 
 **Week 3: Search, login and pages**
 - [ ] 3.1 Text search, filters, clips and history
@@ -195,3 +195,13 @@ Add one dated line for each design change and each measured result.
   fake AI service in the tests now refuses upgrades. 68 backend tests pass. Until 3.3: one test
   user, open API, `server.address: 127.0.0.1`. The real database keeps videos 1 and 3 FAILED
   (the h2c bug and the model check) for trying retry in step 2.4.
+- 2026-12-22: Step 2.4 checks, all real runs (real SigLIP 2 service, real database), 78 tests pass:
+  retry of jobs 1 and 3 -> COMPLETED, 37 frames each; retrying a COMPLETED job -> 409.
+  iPhone-like `sample_iphone.mov` (HEVC `hvc1` + AAC, made with FFmpeg from sample.mp4) ->
+  `converted: true`, playable.mp4 is H.264 High yuv420p + AAC with moov first, 37 frames. Headless
+  Edge 159: the original .mov gives sound only (picture 0x0), the converted stream plays 640x360,
+  jumps to 100 s and runs on. Python killed after chunk 1 -> FAILED "not reachable. Is it
+  running?"; restart + retry continued from chunk 1 -> 37 frames, 37 distinct. Backend killed
+  after chunk 1 -> job left PROCESSING 1/3; on restart "Recovering 1 unfinished job(s): [6]",
+  continued from chunk 1 -> 37 frames, 37 distinct. The real database now holds 6 copies of the
+  sample video (ids 1-6), all COMPLETED.

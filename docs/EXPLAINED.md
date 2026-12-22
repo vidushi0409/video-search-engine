@@ -590,3 +590,58 @@ on, and use it to revise.
     tests fail without the fix.
 
 ---
+
+### Step 2.4: Progress, retry and restart recovery
+
+- **What it adds:** `GET /api/jobs/{id}` (status and progress), `POST /api/jobs/{id}/retry`
+  (continue a FAILED job), `JobRecovery` (at start-up, queue every job that was unfinished when
+  the application stopped), `GET /api/videos/{id}` and `GET /api/videos/{id}/stream` (play a
+  video, with jumping). Other users' jobs and videos answer 404.
+- **Why the project needs it:** real systems crash. Without this a job hit by a Python crash or
+  a restart would stay stuck forever, or start again from zero and store frames twice.
+- **How it works, with an example (real runs):**
+  - Python was killed right after chunk 1 of video 5: the job became FAILED, "The AI service at
+    http://127.0.0.1:8000 is not reachable. Is it running?". After restarting Python,
+    `POST /api/jobs/5/retry` answered QUEUED, "continues from chunk 1"; the log said
+    `processing video 5 from chunk 1`, and the job ended with 37 frames at 37 distinct moments.
+  - The backend itself was killed after chunk 1 of video 6: the database still said PROCESSING
+    1/3. On restart: `Recovering 1 unfinished job(s): [6]`, `from chunk 1`, 37 frames, no duplicates.
+  - An iPhone-style HEVC .mov was converted to H.264 MP4; in headless Edge the original gave sound
+    only (picture 0x0), the converted stream played 640x360 and jumped to 100 s.
+- **Main files:**
+  - `service/JobService.java`, `controller/JobController.java`: status and retry.
+  - `service/JobRecovery.java`: start-up recovery.
+  - `VideoService.detail/playableFile`, `VideoController.detail/stream`.
+  - `exception/NotFoundException` (404), `ConflictException` (409).
+  - Tests: `JobApiTest` (8), two crash tests added to `ProcessingServiceTest`.
+- **The most important code:**
+  ```java
+  @EventListener(ApplicationReadyEvent.class)
+  public void recoverUnfinishedJobs() {
+      List<Long> ids = tx.execute(s -> ...findByStatusIn(QUEUED, PROCESSING) -> set QUEUED ...);
+      ids.forEach(processing::process);
+  }
+  ```
+  - `ApplicationReadyEvent`: runs once the application has fully started.
+  - The status change is committed *before* the jobs are handed to the worker, so the worker
+    sees them. Each job continues from its `chunks_done`.
+  - Retry: `if (job.getStatus() != FAILED) throw new ConflictException(...)`, so a running or
+    finished job is never started twice.
+- **New terms:**
+  - *Recovery:* bringing work back after a crash, from what was saved.
+  - *HTTP Range request / 206 Partial Content:* the browser asks for bytes 500-599 only; that is
+    how a video player jumps without downloading the whole file.
+  - *HEVC (H.265):* the newer video format iPhones record in; not every browser can show it.
+  - *409 Conflict:* the request is valid but not possible in the current state.
+- **Why this way, and what else was possible:** progress is saved per chunk in the database,
+  so recovery only needs to look at `chunks_done`; nothing about the in-memory queue has to be
+  saved. The alternative, a persistent queue (a jobs table polled by the worker, or Kafka), adds
+  moving parts the database already provides.
+- **Interview questions and answers:**
+  - *What happens to a job when the server restarts in the middle?* It is still PROCESSING in the
+    database; at start-up `JobRecovery` queues it again and it continues from `chunks_done`. Tested
+    with a real kill: 37 frames, no duplicates.
+  - *Why return 404, not 403, for another user's video?* 403 would confirm the video exists;
+    404 reveals nothing.
+
+---

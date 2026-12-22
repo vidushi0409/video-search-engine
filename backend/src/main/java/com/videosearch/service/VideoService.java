@@ -6,6 +6,8 @@ import com.videosearch.dto.VideoResponse;
 import com.videosearch.entity.ProcessingJob;
 import com.videosearch.entity.Video;
 import com.videosearch.exception.BadRequestException;
+import com.videosearch.exception.ConflictException;
+import com.videosearch.exception.NotFoundException;
 import com.videosearch.exception.PayloadTooLargeException;
 import com.videosearch.repository.ProcessingJobRepository;
 import com.videosearch.repository.UserRepository;
@@ -94,6 +96,35 @@ public class VideoService {
                 list.stream().map(Video::getId).toList()).stream()
                 .collect(Collectors.toMap(j -> j.getVideo().getId(), Function.identity()));
         return list.stream().map(v -> VideoResponse.of(v, jobByVideo.get(v.getId()))).toList();
+    }
+
+    /** One of the owner's videos with its job, or 404. */
+    @Transactional(readOnly = true)
+    public VideoResponse detail(long ownerId, long videoId) {
+        Video video = owned(ownerId, videoId);
+        return VideoResponse.of(video, jobs.findByVideoId(videoId).orElse(null));
+    }
+
+    /**
+     * The browser-playable file of one of the owner's videos. 409 while it is not ready: an
+     * iPhone .mov only gets its playable MP4 once the AI service has converted it.
+     */
+    @Transactional(readOnly = true)
+    public Path playableFile(long ownerId, long videoId) {
+        Video video = owned(ownerId, videoId);
+        if (video.getPlayablePath() == null) {
+            throw new ConflictException("The video is still being prepared.");
+        }
+        Path file = storage.resolve(video.getPlayablePath());
+        if (!Files.isRegularFile(file)) {
+            throw new NotFoundException("The video file is missing.");
+        }
+        return file;
+    }
+
+    private Video owned(long ownerId, long videoId) {
+        return videos.findByIdAndOwnerId(videoId, ownerId)
+                .orElseThrow(() -> new NotFoundException("Video " + videoId + " was not found."));
     }
 
     /** If the upload fails after the file was written, remove the file too. */

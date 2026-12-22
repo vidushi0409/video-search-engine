@@ -163,6 +163,49 @@ class ProcessingServiceTest {
     }
 
     @Test
+    void aJobInterruptedByACrashContinuesFromItsLastSavedChunk() {
+        // State after Spring Boot was killed during chunk 2: chunk 1 saved, job still PROCESSING.
+        FAKE.switchToB32AfterChunks = 1;
+        processing.run(jobId);                               // stops after chunk 1
+        ProcessingJob crashed = job();
+        crashed.setStatus(JobStatus.PROCESSING);
+        crashed.setErrorMessage(null);
+        jobs.save(crashed);
+        FAKE.reset();
+
+        processing.run(jobId);                               // what JobRecovery starts
+
+        assertThat(job().getStatus()).isEqualTo(JobStatus.COMPLETED);
+        assertThat(FAKE.chunkStarts).containsExactly(60.0, 120.0);
+        assertThat(frames.countByVideo(videoId)).isEqualTo(15);
+    }
+
+    @Test
+    void framesLeftFromAnUnfinishedChunkAreReplacedNotDuplicated() {
+        // Safety net: even if frames of chunk 2 were somehow stored without chunks_done moving,
+        // redoing chunk 2 deletes them first.
+        FAKE.switchToB32AfterChunks = 1;
+        processing.run(jobId);
+        float[] stray = new float[768];
+        stray[0] = 1;
+        frames.insertAll(videoId, java.util.List.of(
+                new com.videosearch.dto.NewFrame(60, 70, "thumbnails/1/000060.jpg", stray),
+                new com.videosearch.dto.NewFrame(75, 80, "thumbnails/1/000075.jpg", stray)));
+        ProcessingJob job = job();
+        job.setStatus(JobStatus.QUEUED);
+        jobs.save(job);
+        FAKE.reset();
+
+        processing.run(jobId);
+
+        assertThat(job().getStatus()).isEqualTo(JobStatus.COMPLETED);
+        assertThat(frames.countByVideo(videoId)).isEqualTo(15);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM frames WHERE video_id = ? AND start_sec = 75", Long.class, videoId))
+                .isZero();
+    }
+
+    @Test
     void aCompletedJobIsNotProcessedAgain() {
         processing.run(jobId);
         FAKE.chunkStarts.clear();
