@@ -1,8 +1,12 @@
 package com.videosearch.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,6 +22,7 @@ import com.videosearch.repository.UserRepository;
 import com.videosearch.repository.VideoRepository;
 import com.videosearch.security.JwtService;
 import com.videosearch.service.ProcessingService;
+import com.videosearch.service.StorageService;
 import com.videosearch.support.DatabaseCleaner;
 import com.videosearch.support.Login;
 import java.io.IOException;
@@ -36,6 +41,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.WebApplicationContext;
@@ -60,6 +66,8 @@ class VideoManageTest {
     @Autowired private ProcessingJobRepository jobs;
     @Autowired private FrameRepository frames;
     @MockitoBean private ProcessingService processing;
+    /** The real StorageService; single tests make one of its methods fail. */
+    @MockitoSpyBean private StorageService storage;
 
     private MockMvc mvc;
     private User me;
@@ -148,6 +156,40 @@ class VideoManageTest {
         MockMvc admin = Login.as(context, jwt, users.save(new User("Admin", "admin@example.com", "x", Role.ADMIN)));
         update(admin, video.getId(), "{\"title\": \"Renamed by admin\"}").andExpect(status().isOk());
         admin.perform(delete("/api/videos/" + video.getId())).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void aFolderThatCannotBeDeletedDoesNotUndoTheDelete() throws Exception {
+        // E.g. Windows keeps a file locked while a browser still streams it.
+        doThrow(new UncheckedIOException(new IOException("The file is in use")))
+                .when(storage).deleteFolder("videos/" + video.getId());
+
+        mvc.perform(delete("/api/videos/" + video.getId())).andExpect(status().isNoContent());
+
+        assertThat(videos.findById(video.getId())).isEmpty();
+        assertThat(frames.countByVideo(video.getId())).isZero();
+        assertThat(STORAGE.resolve("thumbnails/" + video.getId())).doesNotExist();   // the other folder still goes
+        assertThat(STORAGE.resolve("videos/" + video.getId())).exists();            // left behind, and logged
+    }
+
+    @Test
+    void aVideoWhoseFileIsGoneAnswers404() throws Exception {
+        video.setPlayablePath("videos/" + video.getId() + "/playable.mp4");          // never written
+        videos.save(video);
+
+        mvc.perform(get("/api/videos/" + video.getId() + "/stream")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("The video file is missing."));
+    }
+
+    @Test
+    void anUnexpectedErrorAnswers500WithoutInternalDetails() throws Exception {
+        video.setPlayablePath("videos/" + video.getId() + "/original.mp4");
+        videos.save(video);
+        doThrow(new IllegalStateException("secret: D:\\private\\layout")).when(storage).resolve(anyString());
+
+        mvc.perform(get("/api/videos/" + video.getId() + "/stream")).andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.detail").value("Something went wrong on the server."))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret"))));
     }
 
     private static Path tempDir() {

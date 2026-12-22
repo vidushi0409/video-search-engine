@@ -152,4 +152,49 @@ class ClipBuilderTest {
         assertThat(clips).hasSize(3);
         assertThat(clips).extracting(ClipBuilder.Clip::startSec).containsExactly(900.0, 800.0, 700.0);
     }
+
+    @Test
+    void noFramesGiveNoClips() {
+        assertThat(build(List.of(), 10)).isEmpty();
+    }
+
+    /**
+     * The rules every answer must keep, checked on 500 random searches (seeded, so a failure can
+     * be repeated): at most k clips, best first, never overlapping in one video, at most 30 s,
+     * each clip containing its best frame, and nothing below the minimum score.
+     */
+    @Test
+    void randomSearchesAlwaysKeepTheRules() {
+        Random random = new Random(42);
+        for (int run = 0; run < 500; run++) {
+            List<FrameMatch> hits = new ArrayList<>();
+            int frames = random.nextInt(120);
+            for (int i = 0; i < frames; i++) {
+                double start = random.nextInt(300);
+                hits.add(hit(1 + random.nextInt(3), start, start + 1, random.nextDouble() * 0.3));
+            }
+            int k = 1 + random.nextInt(15);
+            double minScore = random.nextDouble() * 0.2;
+
+            List<ClipBuilder.Clip> clips = ClipBuilder.build(hits, k, 0.03, 3.0, 30.0, minScore);
+
+            String where = "run " + run;
+            assertThat(clips).as(where).hasSizeLessThanOrEqualTo(k);
+            for (int i = 0; i < clips.size(); i++) {
+                ClipBuilder.Clip c = clips.get(i);
+                assertThat(c.endSec() - c.startSec()).as(where).isGreaterThan(0).isLessThanOrEqualTo(30.0);
+                assertThat(c.best().score()).as(where).isGreaterThanOrEqualTo(minScore);
+                assertThat(c.best().startSec()).as(where).isBetween(c.startSec(), c.endSec());
+                if (i > 0) {
+                    assertThat(c.best().score()).as(where).isLessThanOrEqualTo(clips.get(i - 1).best().score());
+                }
+                for (int j = 0; j < i; j++) {
+                    ClipBuilder.Clip other = clips.get(j);
+                    boolean overlap = other.best().videoId() == c.best().videoId()
+                            && c.startSec() < other.endSec() && other.startSec() < c.endSec();
+                    assertThat(overlap).as(where + ": clips " + j + " and " + i + " overlap").isFalse();
+                }
+            }
+        }
+    }
 }

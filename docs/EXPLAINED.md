@@ -941,3 +941,63 @@ on, and use it to revise.
 
 ---
 
+### Step 4.1: Remaining tests and coverage report
+
+- **What it adds:** the tests the design still asked for, chosen by reading the coverage report
+  instead of guessing, and a saved coverage summary. 176 backend tests (from 129) and 89 Python tests.
+- **Why the project needs it:** step 4.2 changes settings and runs the final evaluation; these tests
+  make sure nothing breaks while doing so. Coverage also shows untested places honestly.
+- **How it works, with an example (real run):**
+  1. `mvnw clean test` runs every test with the JaCoCo agent, which records each line and branch
+     that ran. It writes `backend/target/site/jacoco/index.html` (to click through) and `jacoco.csv`.
+  2. Before this step the report said, for example, that `StorageService`'s "path outside the storage
+     folder" line and the AI client's 413, timeout and wrong-size paths had never run.
+  3. Tests were written for those. `evaluation/coverage_summary.py` reads the CSV and saved
+     `evaluation/results/coverage_backend.txt`: all lines 96.7%, branches 89.8%, services 96.1%.
+     The same script at the previous commit gave 94.3%, 82.6% and 92.2%, and `StorageService` was
+     the only service class below the 80% target (72.4%, now 82.8%).
+  4. Breaking the code on purpose: making photo search use the text minimum failed only the new
+     `SearchServiceTest`; the 11 API search tests stayed green because both minimums are 0.0 for now.
+- **Main files:**
+  - `service/SearchServiceTest.java`, `ProcessingServiceUnitTest.java`, `AuthServiceTest.java`:
+    Mockito unit tests: the database and the AI service are replaced by mocks.
+  - `service/StorageServiceTest.java`: `../`, absolute paths, the folder itself, empty paths.
+  - `service/AiServiceClientErrorTest.java`: a tiny local HTTP server sends bad answers on purpose.
+  - `service/ClipBuilderTest.java`: empty input, and 500 seeded random searches checking the rules.
+  - `controller/VideoManageTest.java`: locked folder, missing file, 500 without internal details.
+  - `backend/pom.xml`: Mockito loaded as a Java agent. `AiServiceClient`: a constructor that takes
+    timeouts, so the timeout test takes half a second instead of ten.
+  - `evaluation/coverage_summary.py`.
+- **The most important code:**
+  ```java
+  doThrow(new AiServiceException("...another model")).when(modelGuard).check();
+  assertThatThrownBy(() -> service.searchText(ASHA, text("gate"))).isInstanceOf(AiServiceException.class);
+  verifyNoInteractions(ai, frames, history);
+  ```
+  - `doThrow(...).when(mock)` makes the mock fail; the test then checks what did *not* happen:
+    no embedding asked, no database search, nothing saved. That is hard to see without mocks.
+  ```java
+  Random random = new Random(42);
+  for (int run = 0; run < 500; run++) { ... ClipBuilder.build(hits, k, 0.03, 3.0, 30.0, minScore); ... }
+  ```
+  - Instead of one hand-made example, 500 random inputs, each checked against rules that must always
+    hold (no overlap, at most 30 s, best first). The fixed seed 42 makes any failure repeatable.
+- **New terms:**
+  - *Mock:* a stand-in object whose answers the test decides, and which records how it was called.
+  - *Spy:* the real object, with single methods replaced (used to make one folder delete fail).
+  - *Line and branch coverage:* the share of lines, and of if/else directions, that tests ran.
+  - *Invariant (property-based) test:* checks a rule on many generated inputs instead of one example.
+  - *Java agent:* code the JVM loads before the program starts; JaCoCo and Mockito both use one.
+- **Why this way, and what else was possible:** most tests run against the real database and a fake
+  AI service, because that catches SQL and wiring mistakes; Mockito is used where a mock shows
+  something those cannot: an order of calls, a call that must not happen, a race. Testcontainers
+  (a fresh PostgreSQL in Docker per run) was the alternative for the database tests; not needed here,
+  since a separate real test database already exists, and there is no Docker on this machine.
+- **Interview questions and answers:**
+  - *Is 100% coverage the goal?* No. Coverage shows what never ran, not what is checked. A test with
+    no assertion covers lines too. Breaking the code on purpose shows whether tests really check.
+  - *When do you use a mock instead of the real thing?* When the real thing is slow, hard to make
+    fail (a race, a timeout), or when the point is what must *not* be called.
+
+---
+

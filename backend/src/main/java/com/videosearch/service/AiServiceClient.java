@@ -69,10 +69,16 @@ public class AiServiceClient {
     }
 
     AiServiceClient(RestClient.Builder builder, AppProperties props) {
+        this(builder, props, QUICK_TIMEOUT, CHUNK_TIMEOUT, PREPARE_TIMEOUT);
+    }
+
+    /** Tests give short read timeouts here, so "did not answer in time" is checked in a second. */
+    AiServiceClient(RestClient.Builder builder, AppProperties props, Duration quickTimeout,
+            Duration chunkTimeout, Duration prepareTimeout) {
         this.baseUrl = props.aiServiceUrl();
-        this.quick = client(builder, QUICK_TIMEOUT);
-        this.chunks = client(builder, CHUNK_TIMEOUT);
-        this.prepare = client(builder, PREPARE_TIMEOUT);
+        this.quick = client(builder, quickTimeout);
+        this.chunks = client(builder, chunkTimeout);
+        this.prepare = client(builder, prepareTimeout);
     }
 
     private RestClient client(RestClient.Builder builder, Duration readTimeout) {

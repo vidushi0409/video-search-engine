@@ -123,7 +123,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 3.4 Web pages and video player
 
 **Week 4: Quality and evaluation**
-- [ ] 4.1 Remaining tests and coverage report
+- [x] 4.1 Remaining tests and coverage report
 - [ ] 4.2 Tuning, final evaluation, SigLIP 2 vs CLIP
 - [ ] 4.3 README and demo video
 
@@ -246,3 +246,15 @@ Add one dated line for each design change and each measured result.
   circle drawing top clip 0:15-0:30 (0.797); video, tag and date filters work; Ben got "This video was
   not found." and no results; delete removed the row and both folders. No script errors or CSP
   violations. An injected inline handler was blocked by the CSP (it ran on a page without it).
+- 2026-12-22: **Tests and coverage done.** 176 backend tests pass (was 129), 89 Python tests pass.
+  New: Mockito unit tests for SearchService (9), ProcessingService (6) and AuthService (3);
+  StorageServiceTest (15, path checks); AiServiceClientErrorTest (9: 413, 500, wrong size, empty,
+  not JSON, timeout, FastAPI messages); ClipBuilder empty input + 500 seeded random searches (no
+  overlap, at most 30 s, best first); locked folder on delete, missing video file, 500 hides details.
+  Coverage (`evaluation/coverage_summary.py`, output `evaluation/results/coverage_backend.txt`):
+  lines 94.3% -> 96.7%, branches 82.6% -> 89.8%; service classes 92.2% -> 96.1% of lines, all above
+  80% (StorageService, the path-safety class, was the only one below: 72.4% -> 82.8%). The "before"
+  numbers were measured at commit c89e1ec (`coverage_backend_before_tests_step.txt`). Break checks: photo search with the text minimum fails 1 new test (the 11 API search tests
+  stay green, both minimums are 0.0); no storage-folder check fails 4. Mockito now loaded as a Java
+  agent (no self-attach warning). Testcontainers not used: tests already run real SQL on
+  `videosearch_test`, and there is no Docker.

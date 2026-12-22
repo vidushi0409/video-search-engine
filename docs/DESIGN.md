@@ -848,6 +848,19 @@ reported no script errors and no CSP violations.
 
 JUnit + Mockito for `ClipBuilder`, `SearchService` and `ProcessingService`; MockMvc for security; JaCoCo.
 
+**Built.** 176 backend tests (89 Python tests) pass. New: Mockito unit tests for `SearchService`,
+`ProcessingService` and `AuthService` (cases the database cannot easily produce, such as two registrations
+at the same moment); `StorageService` path checks; the AI client's error answers (413, 500, wrong embedding
+size, empty or non-JSON answer, timeout); a seeded random test that clips never overlap, stay within 30 s
+and come best first; a folder that cannot be deleted; a 500 that hides internal details. Coverage from
+`evaluation/coverage_summary.py` (`evaluation/results/coverage_backend.txt`): 96.7% of lines and 89.8% of
+branches overall, service classes 96.1% of lines (every one above 80%). Before this step (same script at the
+previous commit, `coverage_backend_before_tests_step.txt`): 94.3%, 82.6% and 92.2%, with `StorageService`,
+the path-safety class, the only one below 80% (72.4%, now 82.8%). Breaking the code on purpose:
+photo search using the text minimum failed 1 new test while the 11 API search tests stayed green (both
+minimums are still 0.0); removing the storage-folder check failed 4. Mockito is loaded as a Java agent in
+the Surefire `argLine` (self-attaching is deprecated in new JDKs).
+
 #### Step 4.2: Evaluation
 
 Choose settings with the tuning queries, then run the final measurements once (Section 13).
@@ -873,7 +886,7 @@ README: one-line description, demo video link, diagram, features, tech stack, se
 | Java unit | `ClipBuilder`: no frames, all below the minimum, two separate events, two videos, the 30-second limit, clips never overlap. Upload checks (wrong type, too big). |
 | Java jobs | A chunk that fails, retry from `chunks_done`, repeating a chunk gives no duplicates. |
 | Java web | 401 without login, 403 without a CSRF token, 404 for another user’s video. |
-| Integration | (Optional) Testcontainers with a `pgvector/pgvector` image, running the real SQL. |
+| Integration | (Optional) Testcontainers with a `pgvector/pgvector` image, running the real SQL. **Not used:** the tests already run the real SQL on a separate `videosearch_test` database (PostgreSQL 16 + pgvector 0.8.6, each test cleaned up), and this machine has no Docker. |
 | Coverage | JaCoCo report; aim for 80% on service classes. |
 
 ## 13. Evaluation Plan
