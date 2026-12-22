@@ -95,7 +95,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 
 **Week 1: Python AI service**
 - [x] 1.1 Project folders, `.gitignore`, Git, conda environment, `requirements.txt`, FFmpeg
-- [ ] 1.2 Synthetic sample video with known scene times
+- [x] 1.2 Synthetic sample video with known scene times
 - [ ] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
 - [ ] 1.4 SigLIP 2 and a first command-line search
 - [ ] 1.5 The five FastAPI endpoints
@@ -130,3 +130,6 @@ Add one dated line for each design change and each measured result.
 - 2026-12-22: Conda env at `D:\conda\envs\videosearch` (registered by name). Installed
   versions pinned in `requirements.txt`. open_clip_torch is 4.3.0, a major version above the
   design's "2.31 or newer": check the embeddings.py API (DESIGN.md 8.4) at step 1.4.
+- 2026-12-22: Sample video made: `storage/videos/sample.mp4`, 150 s, 640x360, 25 fps, H.264,
+  8 scenes (times in `sample_scenes.csv`). Frames are piped to FFmpeg, not written with
+  OpenCV's VideoWriter, so the file plays in browsers.

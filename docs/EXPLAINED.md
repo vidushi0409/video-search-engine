@@ -60,3 +60,59 @@ on, and use it to revise.
 
 ---
 
+### Step 1.2: Synthetic sample video
+
+- **What it adds:** `scripts/make_sample_video.py`, which draws a 150-second test video of a
+  plain room where simple things appear at exactly known times, and writes the answer key
+  `sample_scenes.csv` next to it.
+- **Why the project needs it:** to check frame skipping (1.3) and search (1.4) we need a video
+  where the right answer is known in advance. With real footage we would have to label the
+  times by hand first.
+- **How it works, with an example:** for every frame (25 per second) the script asks
+  `scene_at(t)` what is on screen. At t = 20.0 s the answer is `red_circle`, so
+  `render_frame` draws the room, then a red circle in the middle, then adds a little camera
+  noise. The pixels are piped to FFmpeg, which encodes them as H.264. Result (real run):
+  `sample.mp4`, 3,750 frames, 150.0 s, 640x360, 5.5 MB.
+
+  | Time (s) | Scene | Search query / what it tests |
+  |---|---|---|
+  | 0-15 | empty room | - |
+  | 15-30 | red circle | "a red circle" |
+  | 30-45 | blue square | "a blue square" |
+  | 45-60 | green triangle | "a green triangle" |
+  | 60-75 | the word STOP | "the word STOP" (text in a picture) |
+  | 75-120 | nothing changes | frame skipping must keep one frame every 10 s |
+  | 120-140 | small dark figure walking | a small moving object must not be skipped |
+  | 140-150 | lights slowly brighter | a light change must not count as motion |
+
+- **Main files:**
+  - `ai-service/scripts/make_sample_video.py`: the scene list, the frame drawing, and the
+    pipe into FFmpeg.
+  - `ai-service/tests/test_make_sample_video.py`: 19 tests (scenes have no gaps, each scene
+    draws correctly, the small object moves, the video file is real H.264).
+  - `ai-service/pytest.ini`: lets the tests import `scripts.*` and later `app.*`.
+- **New terms:**
+  - *Ground truth:* the known correct answer that results are checked against
+    (`sample_scenes.csv`).
+  - *Pipe (stdin):* instead of saving 3,750 images to disk, Python writes each frame's raw
+    pixels straight into FFmpeg's input.
+  - *H.264 / yuv420p:* the video format and colour layout that every browser can play.
+  - *Seed:* a starting number for the random generator; the same seed gives the same noise,
+    so the video is the same every time.
+- **Why this way, and what else was possible:** OpenCV's own `VideoWriter` was the
+  alternative, but on Windows it usually writes MPEG-4 Part 2, which browsers cannot play.
+  Piping to FFmpeg gives a browser-ready file. Camera noise is added on purpose: without it,
+  "nothing changes" would be exactly zero difference, which is too easy a test for frame
+  skipping.
+- **Bug found while building:** OpenCV 5 only draws text on 8-bit images, so the STOP scene
+  crashed although all tests passed, because no test drew that scene. A test now draws every
+  scene. Lesson: test every case, not just a few examples.
+- **Interview questions and answers:**
+  - *Why a synthetic video and not real footage?* The correct times are known exactly, so a
+    failure clearly means the code is wrong, not the labels. Real footage comes later for the
+    evaluation.
+  - *Why add noise to a fake video?* Real cameras never produce two identical frames. Without
+    noise the frame-skipping test would pass too easily.
+
+---
+

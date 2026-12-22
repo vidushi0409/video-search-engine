@@ -6,6 +6,9 @@ CLAUDE.local.md
 # Planning PDFs, kept local only (the design lives in CLAUDE.md and docs/DESIGN.md)
 /*.pdf
 
+# Project journal (local only): source in journal/, PDF at the top level
+journal/
+
 # Videos and thumbnails
 storage/
 
