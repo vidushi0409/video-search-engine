@@ -19,8 +19,9 @@ import com.videosearch.repository.FrameRepository;
 import com.videosearch.repository.UserRepository;
 import com.videosearch.repository.VideoRepository;
 import com.videosearch.service.AiServiceClient;
-import com.videosearch.service.TestUserProvider;
+import com.videosearch.security.JwtService;
 import com.videosearch.support.DatabaseCleaner;
+import com.videosearch.support.Login;
 import com.videosearch.support.FakeAiService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -38,7 +39,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -46,6 +46,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
@@ -56,7 +57,6 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
  * here, so only exact matches count.
  */
 @SpringBootTest(properties = {"app.search.min-text-score=0.5", "app.search.min-image-score=0.5"})
-@AutoConfigureMockMvc
 @ActiveProfiles("test")
 class SearchApiTest {
 
@@ -69,12 +69,13 @@ class SearchApiTest {
         registry.add("app.storage-dir", STORAGE::toString);
     }
 
-    @Autowired private MockMvc mvc;
+    @Autowired private WebApplicationContext context;
+    @Autowired private JwtService jwt;
+    private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository users;
     @Autowired private VideoRepository videos;
     @Autowired private FrameRepository frames;
-    @Autowired private TestUserProvider testUser;
 
     private User me;
     private Video cars;      // tags "cars", uploaded 1 March 2026
@@ -83,7 +84,8 @@ class SearchApiTest {
     @BeforeEach
     void data() {
         FAKE.reset();
-        me = users.findById(testUser.currentUserId()).orElseThrow();
+        me = users.save(new User("Me", "me@example.com", "x", Role.USER));
+        mvc = Login.as(context, jwt, me);
         cars = videoWithFrames(me, "Street", "cars", LocalDate.of(2026, 3, 1));
         garden = videoWithFrames(me, "Garden", "garden", LocalDate.of(2026, 3, 10));
         User ben = users.save(new User("Ben", "ben@example.com", "x", Role.USER));
@@ -131,6 +133,16 @@ class SearchApiTest {
                 .andExpect(jsonPath("$.clips[0].score").value(closeTo(1.0, 1e-4)))
                 .andExpect(jsonPath("$.clips[0].thumbnailUrl", containsString("/api/frames/")))
                 .andExpect(jsonPath("$.clips[*].videoTitle").value(org.hamcrest.Matchers.containsInAnyOrder("Street", "Garden")));
+    }
+
+    @Test
+    void anAdminSearchesEveryonesVideos() throws Exception {
+        User admin = users.save(new User("Admin", "admin@example.com", "x", Role.ADMIN));
+        Login.as(context, jwt, admin).perform(post("/api/search").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\": \"axis 60\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clips[*].videoTitle").value(
+                        org.hamcrest.Matchers.containsInAnyOrder("Street", "Garden", "Ben's street")));
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.videosearch.entity.ProcessingJob;
 import com.videosearch.exception.ConflictException;
 import com.videosearch.exception.NotFoundException;
 import com.videosearch.repository.ProcessingJobRepository;
+import com.videosearch.security.CurrentUser;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +24,8 @@ public class JobService {
     }
 
     @Transactional(readOnly = true)
-    public JobResponse get(long ownerId, long jobId) {
-        return JobResponse.of(owned(ownerId, jobId));
+    public JobResponse get(CurrentUser user, long jobId) {
+        return JobResponse.of(owned(user, jobId));
     }
 
     /**
@@ -32,8 +33,8 @@ public class JobService {
      * failure are not processed again.
      */
     @Transactional
-    public JobResponse retry(long ownerId, long jobId) {
-        ProcessingJob job = owned(ownerId, jobId);
+    public JobResponse retry(CurrentUser user, long jobId) {
+        ProcessingJob job = owned(user, jobId);
         if (job.getStatus() != JobStatus.FAILED) {
             throw new ConflictException("Only a failed job can be retried; this one is "
                     + job.getStatus() + ".");
@@ -45,8 +46,8 @@ public class JobService {
         return JobResponse.of(job);
     }
 
-    private ProcessingJob owned(long ownerId, long jobId) {
-        return jobs.findByIdAndVideoOwnerId(jobId, ownerId)
+    private ProcessingJob owned(CurrentUser user, long jobId) {
+        return (user.isAdmin() ? jobs.findById(jobId) : jobs.findByIdAndVideoOwnerId(jobId, user.id()))
                 .orElseThrow(() -> new NotFoundException("Job " + jobId + " was not found."));
     }
 }

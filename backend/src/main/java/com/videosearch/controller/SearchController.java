@@ -3,12 +3,13 @@ package com.videosearch.controller;
 import com.videosearch.dto.HistoryResponse;
 import com.videosearch.dto.SearchRequest;
 import com.videosearch.dto.SearchResponse;
+import com.videosearch.security.CurrentUser;
 import com.videosearch.service.SearchService;
-import com.videosearch.service.TestUserProvider;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,16 +25,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class SearchController {
 
     private final SearchService search;
-    private final TestUserProvider currentUser;
 
-    public SearchController(SearchService search, TestUserProvider currentUser) {
+    public SearchController(SearchService search) {
         this.search = search;
-        this.currentUser = currentUser;
     }
 
     @PostMapping
-    public SearchResponse search(@RequestBody SearchRequest request) {
-        return search.searchText(currentUser.currentUserId(), request);
+    public SearchResponse search(@AuthenticationPrincipal CurrentUser user, @RequestBody SearchRequest request) {
+        return search.searchText(user, request);
     }
 
     /**
@@ -41,18 +40,19 @@ public class SearchController {
      * filters as text search, e.g. videoIds=12&videoIds=15&tag=cars&fromDate=2026-12-01&topK=5.
      */
     @PostMapping(path = "/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public SearchResponse searchImage(@RequestPart("file") MultipartFile file,
+    public SearchResponse searchImage(@AuthenticationPrincipal CurrentUser user,
+            @RequestPart("file") MultipartFile file,
             @RequestParam(required = false) List<Long> videoIds,
             @RequestParam(required = false) String tag,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(required = false) Integer topK) {
-        return search.searchImage(currentUser.currentUserId(), file,
+        return search.searchImage(user, file,
                 new SearchRequest(null, videoIds, tag, fromDate, toDate, topK));
     }
 
     @GetMapping("/history")
-    public List<HistoryResponse> history() {
-        return search.history(currentUser.currentUserId());
+    public List<HistoryResponse> history(@AuthenticationPrincipal CurrentUser user) {
+        return search.history(user.id());
     }
 }

@@ -24,8 +24,9 @@ import com.videosearch.repository.UserRepository;
 import com.videosearch.repository.VideoRepository;
 import com.videosearch.service.JobRecovery;
 import com.videosearch.service.ProcessingService;
-import com.videosearch.service.TestUserProvider;
+import com.videosearch.security.JwtService;
 import com.videosearch.support.DatabaseCleaner;
+import com.videosearch.support.Login;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -36,17 +37,16 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
 
 /** Job status, retry, video detail, streaming and start-up recovery. The worker is a mock. */
 @SpringBootTest
-@AutoConfigureMockMvc
 @ActiveProfiles("test")
 class JobApiTest {
 
@@ -57,12 +57,13 @@ class JobApiTest {
         registry.add("app.storage-dir", STORAGE::toString);
     }
 
-    @Autowired private MockMvc mvc;
+    @Autowired private WebApplicationContext context;
+    @Autowired private JwtService jwt;
+    private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository users;
     @Autowired private VideoRepository videos;
     @Autowired private ProcessingJobRepository jobs;
-    @Autowired private TestUserProvider testUser;
     @Autowired private JobRecovery recovery;
     @MockitoBean private ProcessingService processing;
 
@@ -72,7 +73,8 @@ class JobApiTest {
     @BeforeEach
     void users() {
         clearInvocations(processing);
-        me = users.findById(testUser.currentUserId()).orElseThrow();
+        me = users.save(new User("Me", "me@example.com", "x", Role.USER));
+        mvc = Login.as(context, jwt, me);
         someoneElse = users.save(new User("Ben", "ben@example.com", "x", Role.USER));
     }
 

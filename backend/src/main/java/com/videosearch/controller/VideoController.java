@@ -2,7 +2,7 @@ package com.videosearch.controller;
 
 import com.videosearch.dto.UploadResponse;
 import com.videosearch.dto.VideoResponse;
-import com.videosearch.service.TestUserProvider;
+import com.videosearch.security.CurrentUser;
 import com.videosearch.service.VideoService;
 import java.net.URI;
 import java.nio.file.Path;
@@ -11,6 +11,7 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,26 +28,25 @@ public class VideoController {
     private static final MediaType VIDEO_MP4 = MediaType.parseMediaType("video/mp4");
 
     private final VideoService videos;
-    private final TestUserProvider currentUser;
 
-    public VideoController(VideoService videos, TestUserProvider currentUser) {
+    public VideoController(VideoService videos) {
         this.videos = videos;
-        this.currentUser = currentUser;
     }
 
     /** Upload: multipart form with file, and optional title and tags. Answers 201 Created. */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<UploadResponse> upload(@RequestParam("file") MultipartFile file,
+    public ResponseEntity<UploadResponse> upload(@AuthenticationPrincipal CurrentUser user,
+            @RequestParam("file") MultipartFile file,
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "tags", required = false) String tags) {
-        UploadResponse created = videos.upload(currentUser.currentUserId(), file, title, tags);
+        UploadResponse created = videos.upload(user.id(), file, title, tags);
         return ResponseEntity.created(URI.create("/api/videos/" + created.videoId())).body(created);
     }
 
     /** One video with its processing status. */
     @GetMapping("/{id}")
-    public VideoResponse detail(@PathVariable long id) {
-        return videos.detail(currentUser.currentUserId(), id);
+    public VideoResponse detail(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        return videos.detail(user, id);
     }
 
     /**
@@ -54,14 +54,14 @@ public class VideoController {
      * just that part, which is what lets the browser's player jump to any moment.
      */
     @GetMapping("/{id}/stream")
-    public ResponseEntity<Resource> stream(@PathVariable long id) {
-        Path file = videos.playableFile(currentUser.currentUserId(), id);
+    public ResponseEntity<Resource> stream(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        Path file = videos.playableFile(user, id);
         return ResponseEntity.ok().contentType(VIDEO_MP4).body(new FileSystemResource(file));
     }
 
-    /** The current user's videos with their processing status. */
+    /** The user's videos (an ADMIN: everyone's) with their processing status. */
     @GetMapping
-    public List<VideoResponse> library() {
-        return videos.library(currentUser.currentUserId());
+    public List<VideoResponse> library(@AuthenticationPrincipal CurrentUser user) {
+        return videos.library(user);
     }
 }

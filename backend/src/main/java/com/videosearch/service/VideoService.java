@@ -12,6 +12,7 @@ import com.videosearch.exception.PayloadTooLargeException;
 import com.videosearch.repository.ProcessingJobRepository;
 import com.videosearch.repository.UserRepository;
 import com.videosearch.repository.VideoRepository;
+import com.videosearch.security.CurrentUser;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -90,8 +91,10 @@ public class VideoService {
 
     /** The owner's videos, newest first, each with its job's status and progress. */
     @Transactional(readOnly = true)
-    public List<VideoResponse> library(long ownerId) {
-        List<Video> list = videos.findByOwnerIdOrderByUploadedAtDescIdDesc(ownerId);
+    public List<VideoResponse> library(CurrentUser user) {
+        List<Video> list = user.isAdmin()
+                ? videos.findAllByOrderByUploadedAtDescIdDesc()
+                : videos.findByOwnerIdOrderByUploadedAtDescIdDesc(user.id());
         Map<Long, ProcessingJob> jobByVideo = jobs.findByVideoIdIn(
                 list.stream().map(Video::getId).toList()).stream()
                 .collect(Collectors.toMap(j -> j.getVideo().getId(), Function.identity()));
@@ -100,8 +103,8 @@ public class VideoService {
 
     /** One of the owner's videos with its job, or 404. */
     @Transactional(readOnly = true)
-    public VideoResponse detail(long ownerId, long videoId) {
-        Video video = owned(ownerId, videoId);
+    public VideoResponse detail(CurrentUser user, long videoId) {
+        Video video = owned(user, videoId);
         return VideoResponse.of(video, jobs.findByVideoId(videoId).orElse(null));
     }
 
@@ -110,8 +113,8 @@ public class VideoService {
      * iPhone .mov only gets its playable MP4 once the AI service has converted it.
      */
     @Transactional(readOnly = true)
-    public Path playableFile(long ownerId, long videoId) {
-        Video video = owned(ownerId, videoId);
+    public Path playableFile(CurrentUser user, long videoId) {
+        Video video = owned(user, videoId);
         if (video.getPlayablePath() == null) {
             throw new ConflictException("The video is still being prepared.");
         }
@@ -122,8 +125,9 @@ public class VideoService {
         return file;
     }
 
-    private Video owned(long ownerId, long videoId) {
-        return videos.findByIdAndOwnerId(videoId, ownerId)
+    /** Another user's video answers 404 like a missing one, so ids cannot be probed. */
+    private Video owned(CurrentUser user, long videoId) {
+        return (user.isAdmin() ? videos.findById(videoId) : videos.findByIdAndOwnerId(videoId, user.id()))
                 .orElseThrow(() -> new NotFoundException("Video " + videoId + " was not found."));
     }
 

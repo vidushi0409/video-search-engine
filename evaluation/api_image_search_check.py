@@ -11,24 +11,25 @@ known scene times in storage/videos/sample_scenes.csv.
 A sanity check on the synthetic sample video, not the evaluation of section 13 of the design.
 Nothing is tuned here.
 
-Usage (the backend on 127.0.0.1:8080, the sample video uploaded and COMPLETED, FFmpeg on PATH):
-    python evaluation/api_image_search_check.py --video-id 1 \
+Usage (the backend on 127.0.0.1:8080, the sample video uploaded and COMPLETED, FFmpeg on PATH; the
+password of --email in the environment variable VS_PASSWORD, or typed when asked):
+    python evaluation/api_image_search_check.py --email asha@example.com --video-id 1 \
         --save evaluation/results/api_image_search_sample_video.txt [--photos-dir DIR]
 """
 
 import argparse
 import csv
 import io
-import json
 import random
 import shutil
 import subprocess
 import sys
-import urllib.request
 import uuid
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+
+from api_client import ApiClient
 
 REPO = Path(__file__).resolve().parent.parent
 VIDEO = REPO / "storage" / "videos" / "sample.mp4"
@@ -37,7 +38,7 @@ FRAME_AT = {"red_circle": 22, "blue_square": 37, "green_triangle": 52, "stop_wor
             "small_moving_object": 130}
 
 
-def search(base_url: str, photo: bytes, video_id: int, top_k: int) -> dict:
+def search(client: ApiClient, photo: bytes, video_id: int, top_k: int) -> dict:
     """POST the photo as the multipart field "file", like a browser form."""
     boundary = uuid.uuid4().hex
     body = io.BytesIO()
@@ -47,10 +48,8 @@ def search(base_url: str, photo: bytes, video_id: int, top_k: int) -> dict:
                f"Content-Type: image/jpeg\r\n\r\n".encode())
     body.write(photo)
     body.write(f"\r\n--{boundary}--\r\n".encode())
-    request = urllib.request.Request(base_url + "/api/search/image", data=body.getvalue(), method="POST",
-                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
+    return client.request("POST", "/api/search/image", body.getvalue(),
+                          f"multipart/form-data; boundary={boundary}")
 
 
 def jpeg(image: Image.Image, quality: int = 85) -> bytes:
@@ -126,10 +125,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--video-id", type=int, required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--email", required=True, help="log in as this user (password: VS_PASSWORD or asked)")
     parser.add_argument("--top", type=int, default=3)
     parser.add_argument("--save", type=Path, help="also write the output to this file")
     parser.add_argument("--photos-dir", type=Path, help="also save the query photos here")
     args = parser.parse_args()
+
+    client = ApiClient(args.base_url)
+    client.login(args.email)
 
     with open(SCENES, newline="", encoding="utf-8") as f:
         scenes = {s["scene"]: s for s in csv.DictReader(f)}
@@ -147,7 +150,7 @@ def main() -> int:
                 args.photos_dir.mkdir(parents=True, exist_ok=True)
                 photo.save(args.photos_dir / f"{group.replace(' ', '_')}_{scene}.jpg", quality=quality)
             answer = (float(scenes[scene]["start_sec"]), float(scenes[scene]["end_sec"]))
-            result = search(args.base_url, jpeg(photo, quality), args.video_id, args.top)
+            result = search(client, jpeg(photo, quality), args.video_id, args.top)
             latencies.append(result["latencyMs"])
             total[group] += 1
             lines.append(f"Photo: {scene}   (answer: {answer[0]:g}-{answer[1]:g} s)   {result['latencyMs']} ms")
@@ -166,7 +169,7 @@ def main() -> int:
     for name, photo in (("yellow star drawing", drawing("yellow_star")), ("random noise", noise())):
         if args.photos_dir:
             photo.save(args.photos_dir / f"absent_{name.replace(' ', '_')}.jpg", quality=85)
-        result = search(args.base_url, jpeg(photo), args.video_id, 1)
+        result = search(client, jpeg(photo), args.video_id, 1)
         latencies.append(result["latencyMs"])
         clip = result["clips"][0] if result["clips"] else None
         best = (f"best clip {clip['startSec']:g}-{clip['endSec']:g} s "

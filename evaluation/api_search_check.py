@@ -7,28 +7,25 @@ queries for things that are not in the video, to show their scores.
 This is a sanity check on the synthetic sample video, not the evaluation of section 13 of
 the design (that uses tuning.csv / test.csv in step 4.2). Nothing is tuned here.
 
-Usage (the backend on 127.0.0.1:8080, the sample video uploaded and COMPLETED):
-    python evaluation/api_search_check.py --video-id 1 --save evaluation/results/api_search_sample_video.txt
+Usage (the backend on 127.0.0.1:8080, the sample video uploaded and COMPLETED; the password of
+--email in the environment variable VS_PASSWORD, or typed when asked):
+    python evaluation/api_search_check.py --email asha@example.com --video-id 1 --save evaluation/results/api_search_sample_video.txt
 """
 
 import argparse
 import csv
-import json
 import sys
-import urllib.request
 from pathlib import Path
+
+from api_client import ApiClient
 
 REPO = Path(__file__).resolve().parent.parent
 SCENES = REPO / "storage" / "videos" / "sample_scenes.csv"
 ABSENT = ["an elephant", "a person riding a bicycle", "a yellow star"]   # same as Week 1
 
 
-def search(base_url: str, query: str, video_id: int, top_k: int) -> dict:
-    body = json.dumps({"query": query, "videoIds": [video_id], "topK": top_k}).encode()
-    request = urllib.request.Request(base_url + "/api/search", data=body, method="POST",
-                                     headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
+def search(client: ApiClient, query: str, video_id: int, top_k: int) -> dict:
+    return client.post_json("/api/search", {"query": query, "videoIds": [video_id], "topK": top_k})
 
 
 def scene_at(scenes: list[dict], start: float, end: float) -> str:
@@ -45,9 +42,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--video-id", type=int, required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
+    parser.add_argument("--email", required=True, help="log in as this user (password: VS_PASSWORD or asked)")
     parser.add_argument("--top", type=int, default=3)
     parser.add_argument("--save", type=Path, help="also write the output to this file")
     args = parser.parse_args()
+
+    client = ApiClient(args.base_url)
+    client.login(args.email)
 
     with open(SCENES, newline="", encoding="utf-8") as f:
         scenes = list(csv.DictReader(f))
@@ -58,7 +59,7 @@ def main() -> int:
     top_right, latencies, top_inside = 0, [], []
     for s in queries:
         answer = (float(s["start_sec"]), float(s["end_sec"]))
-        result = search(args.base_url, s["query"], args.video_id, args.top)
+        result = search(client, s["query"], args.video_id, args.top)
         latencies.append(result["latencyMs"])
         lines.append(f'Query: "{s["query"]}"   (answer: {answer[0]:g}-{answer[1]:g} s)   '
                      f'{result["latencyMs"]} ms')
@@ -77,7 +78,7 @@ def main() -> int:
 
     lines.append("Queries for things that are not in the video:")
     for q in ABSENT:
-        result = search(args.base_url, q, args.video_id, 1)
+        result = search(client, q, args.video_id, 1)
         latencies.append(result["latencyMs"])
         best = result["clips"][0] if result["clips"] else None
         where = (f"best clip {best['startSec']:.1f}-{best['endSec']:.1f} s, score {best['score']:.4f}"

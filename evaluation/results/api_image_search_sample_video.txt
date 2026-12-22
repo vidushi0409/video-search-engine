@@ -1,61 +1,61 @@
-POST /api/search/image on video 1 (sample.mp4), top 3 clips per photo
+POST /api/search/image on video 2 (sample.mp4), top 3 clips per photo
 
 == changed frame ==
-Photo: red_circle   (answer: 15-30 s)   4606 ms
+Photo: red_circle   (answer: 15-30 s)   408 ms
   1.    15.0 -    30.0 s   score 0.8642  right (15 of 15 s inside the answer)
   2.    30.0 -    45.0 s   score 0.7966  wrong (blue_square)
   3.     0.0 -    15.0 s   score 0.7919  wrong (empty_room)
 
-Photo: blue_square   (answer: 30-45 s)   597 ms
+Photo: blue_square   (answer: 30-45 s)   334 ms
   1.    30.0 -    45.0 s   score 0.8848  right (15 of 15 s inside the answer)
   2.     0.0 -    15.0 s   score 0.8133  wrong (empty_room)
   3.    75.0 -   105.0 s   score 0.8110  wrong (long_still)
 
-Photo: green_triangle   (answer: 45-60 s)   687 ms
+Photo: green_triangle   (answer: 45-60 s)   362 ms
   1.    45.0 -    60.0 s   score 0.9029  right (15 of 15 s inside the answer)
   2.    30.0 -    45.0 s   score 0.8202  wrong (blue_square)
   3.     0.0 -    30.0 s   score 0.8009  wrong (empty_room)
 
-Photo: stop_word   (answer: 60-75 s)   501 ms
+Photo: stop_word   (answer: 60-75 s)   324 ms
   1.    60.0 -    75.0 s   score 0.9044  right (15 of 15 s inside the answer)
   2.     0.0 -    15.0 s   score 0.7749  wrong (empty_room)
   3.    85.0 -   115.0 s   score 0.7719  wrong (long_still)
 
-Photo: small_moving_object   (answer: 120-140 s)   513 ms
+Photo: small_moving_object   (answer: 120-140 s)   329 ms
   1.     0.0 -    15.0 s   score 0.8967  wrong (empty_room)
   2.    75.0 -   105.0 s   score 0.8958  wrong (long_still)
   3.   105.0 -   135.0 s   score 0.8915  right (15 of 30 s inside the answer)
 
 == new drawing ==
-Photo: red_circle   (answer: 15-30 s)   464 ms
+Photo: red_circle   (answer: 15-30 s)   350 ms
   1.    15.0 -    30.0 s   score 0.7974  right (15 of 15 s inside the answer)
   2.     0.0 -    15.0 s   score 0.7012  wrong (empty_room)
   3.    55.0 -    85.0 s   score 0.6999  wrong (stop_word)
 
-Photo: blue_square   (answer: 30-45 s)   470 ms
+Photo: blue_square   (answer: 30-45 s)   363 ms
   1.    30.0 -    45.0 s   score 0.7905  right (15 of 15 s inside the answer)
   2.     0.0 -    15.0 s   score 0.7500  wrong (empty_room)
   3.   140.0 -   150.0 s   score 0.7496  wrong (lights_brighter)
 
-Photo: green_triangle   (answer: 45-60 s)   474 ms
+Photo: green_triangle   (answer: 45-60 s)   393 ms
   1.    45.0 -    60.0 s   score 0.8022  right (15 of 15 s inside the answer)
   2.     0.0 -    30.0 s   score 0.6724  wrong (empty_room)
   3.   140.0 -   150.0 s   score 0.6669  wrong (lights_brighter)
 
-Photo: stop_word   (answer: 60-75 s)   505 ms
+Photo: stop_word   (answer: 60-75 s)   447 ms
   1.    60.0 -    75.0 s   score 0.8283  right (15 of 15 s inside the answer)
   2.     0.0 -    30.0 s   score 0.6365  wrong (empty_room)
   3.   140.0 -   150.0 s   score 0.6352  wrong (lights_brighter)
 
-Photo: small_moving_object   (answer: 120-140 s)   503 ms
+Photo: small_moving_object   (answer: 120-140 s)   319 ms
   1.   105.0 -   135.0 s   score 0.8736  right (15 of 30 s inside the answer)
   2.    75.0 -   105.0 s   score 0.8665  wrong (long_still)
   3.     0.0 -    15.0 s   score 0.8657  wrong (empty_room)
 
 == photos of things that are not in the video ==
-  yellow star drawing: best clip 45-75 s (green_triangle), score 0.6467, noGoodMatch=False, 577 ms
-  random noise: best clip 0-30 s (empty_room), score 0.6928, noGoodMatch=False, 449 ms
+  yellow star drawing: best clip 45-75 s (green_triangle), score 0.6467, noGoodMatch=False, 339 ms
+  random noise: best clip 0-30 s (empty_room), score 0.6928, noGoodMatch=False, 337 ms
 
 Top clip right, changed frame: 4 of 5 photos
 Top clip right, new drawing: 5 of 5 photos
-Search latency (photo embedding + database + clips): 449-4606 ms, median 505 ms
+Search latency (photo embedding + database + clips): 319-447 ms, median 350 ms

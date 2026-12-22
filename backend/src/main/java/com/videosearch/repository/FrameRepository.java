@@ -81,12 +81,14 @@ public class FrameRepository {
                 videoId, startSec, endSec);
     }
 
-    /** The thumbnail of a frame, only if the frame's video belongs to this user. */
-    public Optional<String> findThumbnailPath(long frameId, long ownerId) {
-        List<String> paths = jdbc.queryForList("""
-                SELECT f.thumbnail_path FROM frames f JOIN videos v ON v.id = f.video_id
-                WHERE f.id = ? AND v.owner_id = ?
-                """, String.class, frameId, ownerId);
+    /** The thumbnail of a frame, only if its video belongs to ownerId (null: any owner, for an ADMIN). */
+    public Optional<String> findThumbnailPath(long frameId, Long ownerId) {
+        List<String> paths = ownerId == null
+                ? jdbc.queryForList("SELECT thumbnail_path FROM frames WHERE id = ?", String.class, frameId)
+                : jdbc.queryForList("""
+                        SELECT f.thumbnail_path FROM frames f JOIN videos v ON v.id = f.video_id
+                        WHERE f.id = ? AND v.owner_id = ?
+                        """, String.class, frameId, ownerId);
         return paths.stream().findFirst();
     }
 
@@ -122,12 +124,15 @@ public class FrameRepository {
                        1 - (f.embedding <=> CAST(:query AS vector)) AS score
                 FROM frames f
                 JOIN videos v ON v.id = f.video_id
-                WHERE v.owner_id = :userId
+                WHERE TRUE
                 """);
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("query", new PGvector(query))
-                .addValue("userId", filter.userId())
                 .addValue("limit", limit);
+        if (filter.ownerId() != null) {
+            sql.append("  AND v.owner_id = :ownerId\n");
+            params.addValue("ownerId", filter.ownerId());
+        }
         if (!filter.videoIds().isEmpty()) {
             sql.append("  AND v.id IN (:videoIds)\n");
             params.addValue("videoIds", filter.videoIds());

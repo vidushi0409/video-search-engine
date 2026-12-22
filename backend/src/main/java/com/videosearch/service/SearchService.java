@@ -14,6 +14,7 @@ import com.videosearch.exception.PayloadTooLargeException;
 import com.videosearch.repository.FrameRepository;
 import com.videosearch.repository.SearchHistoryRepository;
 import com.videosearch.repository.UserRepository;
+import com.videosearch.security.CurrentUser;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
@@ -55,7 +56,7 @@ public class SearchService {
         this.settings = props.search();
     }
 
-    public SearchResponse searchText(long userId, SearchRequest request) {
+    public SearchResponse searchText(CurrentUser user, SearchRequest request) {
         String query = request.query() == null ? "" : request.query().strip();
         if (query.isEmpty()) {
             throw new BadRequestException("Type something to search for.");
@@ -63,7 +64,7 @@ public class SearchService {
         if (query.length() > MAX_QUERY_CHARS) {
             throw new BadRequestException("A query can be at most " + MAX_QUERY_CHARS + " characters.");
         }
-        return search(userId, QueryType.TEXT, query, () -> ai.embedText(query), settings.minTextScore(), request);
+        return search(user, QueryType.TEXT, query, () -> ai.embedText(query), settings.minTextScore(), request);
     }
 
     /**
@@ -71,7 +72,7 @@ public class SearchService {
      * (a photo is compared picture to picture, so its scores are on another scale than text).
      * The photo itself is not stored; the history keeps its file name.
      */
-    public SearchResponse searchImage(long userId, MultipartFile photo, SearchRequest filters) {
+    public SearchResponse searchImage(CurrentUser user, MultipartFile photo, SearchRequest filters) {
         if (photo == null || photo.isEmpty()) {
             throw new BadRequestException("Choose a photo to search with.");
         }
@@ -79,14 +80,14 @@ public class SearchService {
             throw new PayloadTooLargeException("A photo can be at most 10 MB.");
         }
         byte[] bytes = bytes(photo);
-        return search(userId, QueryType.IMAGE, photoName(photo.getOriginalFilename()),
+        return search(user, QueryType.IMAGE, photoName(photo.getOriginalFilename()),
                 () -> ai.embedImage(bytes), settings.minImageScore(), filters);
     }
 
-    private SearchResponse search(long userId, QueryType type, String historyText, Supplier<float[]> embed,
+    private SearchResponse search(CurrentUser user, QueryType type, String historyText, Supplier<float[]> embed,
             double minScore, SearchRequest request) {
         int topK = topK(request.topK());
-        FrameSearchFilter filter = filter(userId, request);
+        FrameSearchFilter filter = filter(user.ownerScope(), request);
 
         long started = System.nanoTime();
         modelGuard.check();                         // the query must come from the frames' model
@@ -96,7 +97,7 @@ public class SearchService {
                 settings.clipGapSeconds(), settings.clipMaxSeconds(), minScore);
         long latencyMs = (System.nanoTime() - started) / 1_000_000;
 
-        history.save(new SearchHistory(users.getReferenceById(userId), type, historyText,
+        history.save(new SearchHistory(users.getReferenceById(user.id()), type, historyText,
                 clips.size(), (int) Math.min(Integer.MAX_VALUE, latencyMs)));
         return new SearchResponse(latencyMs, clips.isEmpty(), clips.stream().map(SearchService::toResponse).toList());
     }
@@ -137,13 +138,13 @@ public class SearchService {
     }
 
     /** Dates are whole days in the server's time zone: "to 5 March" includes all of 5 March. */
-    private FrameSearchFilter filter(long userId, SearchRequest r) {
+    private FrameSearchFilter filter(Long ownerId, SearchRequest r) {
         if (r.fromDate() != null && r.toDate() != null && r.fromDate().isAfter(r.toDate())) {
             throw new BadRequestException("The start date is after the end date.");
         }
         Instant from = r.fromDate() == null ? null : r.fromDate().atStartOfDay(zone).toInstant();
         Instant before = r.toDate() == null ? null : r.toDate().plusDays(1).atStartOfDay(zone).toInstant();
-        return new FrameSearchFilter(userId, r.videoIds(), r.tag(), from, before);
+        return new FrameSearchFilter(ownerId, r.videoIds(), r.tag(), from, before);
     }
 
     private static ClipResponse toResponse(ClipBuilder.Clip clip) {

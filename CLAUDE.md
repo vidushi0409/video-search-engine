@@ -119,7 +119,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 **Week 3: Search, login and pages**
 - [x] 3.1 Text search, filters, clips and history
 - [x] 3.2 Search by photo
-- [ ] 3.3 Login, CSRF, roles and ownership checks
+- [x] 3.3 Login, CSRF, roles and ownership checks
 - [ ] 3.4 Web pages and video player
 
 **Week 4: Quality and evaluation**
@@ -222,3 +222,14 @@ Add one dated line for each design change and each measured result.
   step 4.2. Latency 449-687 ms warm (first photo 4.6 s). Wrong field name breaks 3 tests (checked).
   98 backend tests pass. The VS Code Java extension also writes `backend/target/`: run
   `mvnw clean test` if Maven reports odd missing classes.
+- 2026-12-22: **Login and security built** (DESIGN.md 10.5 "Built in step 3.3"). JWT in an
+  HttpOnly SameSite=Lax cookie, user reloaded from the database on every request; CSRF with
+  `csrf.spa()` (token cookie XSRF-TOKEN, raw value in header X-XSRF-TOKEN) plus `CsrfCookieFilter`,
+  because `spa()` alone did not write the cookie (found by a test). jjwt-jackson kept (Jackson 2
+  only inside jjwt). `JWT_SECRET` in `backend/.env`; tests use a random secret. ADMIN is made with
+  SQL. 118 backend tests pass; removing the owner check fails 3, turning CSRF off fails 2. Real
+  run: 401 without login, 403 without CSRF, Ben gets 404 for Asha's video, stream, job, retry and
+  thumbnail and 0 clips searching it, a changed token is refused, logout ends the login; a
+  promoted account got the admin list on the same cookie. Both search checks rerun logged in as
+  Asha on her own upload: results identical apart from timings. The old test user (id 1, video
+  1) can no longer log in; only an ADMIN sees video 1.

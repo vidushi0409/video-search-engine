@@ -12,8 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.videosearch.entity.Role;
+import com.videosearch.entity.User;
+import com.videosearch.repository.UserRepository;
+import com.videosearch.security.JwtService;
 import com.videosearch.service.ProcessingService;
 import com.videosearch.support.DatabaseCleaner;
+import com.videosearch.support.Login;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -21,10 +26,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
@@ -32,13 +37,13 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Uploads through the real web layer, database and a temporary storage folder. The worker is
  * replaced by a mock, so these tests only check that it is handed the job.
  */
 @SpringBootTest(properties = "app.max-upload-bytes=4096")
-@AutoConfigureMockMvc
 @ActiveProfiles("test")
 class VideoUploadTest {
 
@@ -49,9 +54,17 @@ class VideoUploadTest {
         registry.add("app.storage-dir", STORAGE::toString);
     }
 
-    @Autowired private MockMvc mvc;
+    @Autowired private WebApplicationContext context;
+    @Autowired private JwtService jwt;
+    @Autowired private UserRepository users;
+    private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @MockitoBean private ProcessingService processing;
+
+    @BeforeEach
+    void login() {
+        mvc = Login.as(context, jwt, users.save(new User("Me", "me@example.com", "x", Role.USER)));
+    }
 
     @AfterEach
     void clean() throws IOException {
@@ -93,7 +106,7 @@ class VideoUploadTest {
         assertThat(row.get("tags")).isEqualTo("car,gate");
         assertThat(row.get("original_path")).isEqualTo("videos/" + videoId + "/original.mp4");
         assertThat(row.get("status")).isEqualTo("QUEUED");
-        assertThat(row.get("email")).isEqualTo("test-user@localhost");
+        assertThat(row.get("email")).isEqualTo("me@example.com");       // the logged-in user owns it
         Path stored = STORAGE.resolve("videos/" + videoId + "/original.mp4");
         assertThat(Files.readAllBytes(stored)).isEqualTo(content);
         // Handed to the worker after the upload transaction committed.

@@ -591,7 +591,7 @@ for (int i = job.getChunksDone(); i < job.getChunksTotal(); i++) {
 
 - **Retry and recovery (built in step 2.4).** `POST /api/jobs/{id}/retry` accepts only FAILED jobs (otherwise 409), sets them QUEUED and continues from `chunks_done`. `JobRecovery` runs on `ApplicationReadyEvent`, sets QUEUED and PROCESSING jobs to QUEUED, and hands them to the worker in id order. A job or video of another user gives 404, the same as one that does not exist. `GET /api/videos/{id}/stream` was built in step 2.4 (not 3.4) to check that converted videos play; Spring answers `Range` requests with 206, so the player can jump.
 
-- **Until login exists (step 3.3):** uploads belong to one built-in test user (`TestUserProvider`), every request is allowed and CSRF is off (`SecurityConfig`), and `server.address: 127.0.0.1` keeps the application off the network.
+- **Login (built in step 3.3)** replaced the temporary test user and open API of steps 2.3-3.2 (10.5). `server.address: 127.0.0.1` stays: the application is only for this computer.
 
 ### 10.4 Building clips
 
@@ -656,6 +656,15 @@ def build_clips(hits, k, margin=0.03, gap=3.0, max_len=30.0, min_score=0.0):
 
 - Cookies need **CSRF protection**: keep it enabled with `CookieCsrfTokenRepository`. Put the token in a Thymeleaf `<meta>` tag and send it as a header on POST, PATCH and DELETE.
 
+**Built in step 3.3 (changes from the plan above):**
+
+- CSRF uses Spring Security 7's `csrf.spa()`: the token lives in the cookie `XSRF-TOKEN` (not HttpOnly), and page scripts send its **raw value** in the header `X-XSRF-TOKEN`. A `<meta>` tag would hold the masked (BREACH-protected) form, which `spa()` accepts only as the form field `_csrf`, not as a header. So in step 3.4: scripts read the cookie; plain HTML forms use Thymeleaf's hidden `_csrf` field. `spa()` alone does not write the cookie, so `CsrfCookieFilter` loads the token on every request. CSRF is checked on login and register too (no "log you in as someone else" attack).
+- The JWT (HS256, `JwtService`) holds only the user id and expiry (`expiry-minutes`, 120). `JwtAuthenticationFilter` loads the user from the database on every request, so a deleted account or a changed role takes effect at once. Logout deletes the cookie; the token itself stays valid until it expires (nothing is stored on the server): the price of not having sessions.
+- `JWT_SECRET` (at least 32 bytes) is required at start-up and lives in `backend/.env`. Tests use `${random.uuid}${random.uuid}`, so no secret is in Git.
+- Register: name 1-100 characters, a valid email (stored lowercase), password 8-64 characters and at most 72 bytes (BCrypt's limit); a used email gives 409. Login: the same 401 "Wrong email or password." for an unknown email and a wrong password (an unknown email is checked against a dummy hash, so it takes as long).
+- Roles: new accounts are USER. An ADMIN is made in the database: `UPDATE users SET role = 'ADMIN' WHERE email = '...'`. An ADMIN sees, plays and searches every user's videos and gets `GET /api/admin/users`; the search history stays per user.
+- Without login every endpoint answers 401 JSON "Log in first."; a missing CSRF token or role gives 403 JSON.
+
 - Check the **owner** on every video, job, frame and search request, not only on the pages.
 
 - Never use the uploaded file name as a path. Store files as `videos/{id}/original.ext`.
@@ -667,6 +676,8 @@ def build_clips(hits, k, margin=0.03, gap=3.0, max_len=30.0, min_score=0.0):
 | POST       | `/api/auth/register`         | Create account                    |
 | POST       | `/api/auth/login`            | Log in, sets the cookie           |
 | POST       | `/api/auth/logout`           | Clear the cookie                  |
+| GET        | `/api/auth/me`               | The logged-in user                |
+| GET        | `/api/admin/users`           | All users (ADMIN only)            |
 | POST       | `/api/videos`                | Upload (file, title, tags)        |
 | GET        | `/api/videos`                | List own videos with status       |
 | GET        | `/api/videos/{id}`           | One video’s details               |
@@ -764,7 +775,7 @@ Add `V1__init.sql`. Flyway creates the tables when the app starts. Add the JPA e
 
 #### Step 2.3: Upload and processing
 
-`VideoService`, `AiServiceClient`, `ProcessingService`, `ChunkStore`. Until login exists in Week 3, use one test user.
+`VideoService`, `AiServiceClient`, `ProcessingService`, `ChunkStore`. Until login exists in Week 3, use one test user (replaced in step 3.3).
 
 #### Step 2.4: Progress, retry and recovery
 

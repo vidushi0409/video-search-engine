@@ -773,3 +773,83 @@ on, and use it to revise.
   - *Why a separate minimum score for photos?* Measured: photos score 0.64-0.90, text 0.05-0.18.
 
 ---
+
+### Step 3.3: Login, CSRF, roles and ownership checks
+
+- **What it adds:** real accounts. `POST /api/auth/register`, `/login`, `/logout`,
+  `GET /api/auth/me`, and for the ADMIN role `GET /api/admin/users`. Every other endpoint now
+  needs a login and works on the logged-in user's own videos (an ADMIN: everyone's). The
+  temporary test user and the open API are gone.
+- **Why the project needs it:** without it anyone on the computer could see, play and search
+  every video. It is also the most common interview topic for a Spring Boot project.
+- **How it works, with an example (real run):**
+  1. Asha registers: her password is stored only as a BCrypt hash (`$2a$10$...`), and the answer
+     sets the cookie `AUTH_TOKEN` (HttpOnly, SameSite=Lax, 120 minutes) holding a signed JWT with
+     her user id.
+  2. Every later request sends the cookie automatically. `JwtAuthenticationFilter` checks the
+     signature and expiry, loads Asha from the database and marks the request as hers.
+  3. Asha uploads the sample (video 2). Ben, logged in, asks for `/api/videos/2`: 404 "Video 2
+     was not found." The service looked for video 2 *owned by Ben* and found nothing.
+  4. A POST with Asha's cookie but without the `X-XSRF-TOKEN` header: 403 "The security token
+     (CSRF) is missing or out of date."
+  5. An account promoted to ADMIN with one SQL line got `/api/admin/users` on the very next
+     request with the same cookie, because the filter reloads the user every time.
+- **Main files:**
+  - `security/JwtService.java`: makes and checks tokens; builds the login and logout cookies;
+    refuses to start without a `JWT_SECRET` of at least 32 bytes.
+  - `security/JwtAuthenticationFilter.java`: cookie, then token, then user, on every request.
+  - `security/CsrfCookieFilter.java`: makes every answer carry the `XSRF-TOKEN` cookie.
+  - `security/CurrentUser.java`: the logged-in user; `ownerScope()` is their id, or null for an ADMIN.
+  - `config/SecurityConfig.java`: CSRF, no sessions, which URLs need which role, 401/403 as JSON.
+  - `service/AuthService.java`, `controller/AuthController.java`, `controller/AdminController.java`.
+  - All controllers now take `@AuthenticationPrincipal CurrentUser`; `VideoService`, `JobService`,
+    `SearchService`, `FrameRepository` check the owner (or not, for an ADMIN).
+  - Tests: `AuthApiTest` (8), `AccessApiTest` (5), `JwtServiceTest` (6), one admin search test;
+    the older API tests now log in with a real cookie (`support/Login`). 118 in total.
+  - `evaluation/api_client.py`: the check scripts log in like a browser (password from `VS_PASSWORD`).
+- **The most important code:**
+  ```java
+  jwt.userId(token).flatMap(users::findById).map(CurrentUser::of).ifPresent(user -> {
+      var auth = UsernamePasswordAuthenticationToken.authenticated(user, null,
+              List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
+      ...SecurityContextHolder.setContext(context);
+  });
+  ```
+  - `jwt.userId(token)` is empty for a changed, made-up or expired token, so the request stays
+    anonymous and protected URLs answer 401.
+  - `users::findById`: a deleted user's token stops working at once.
+  - `ROLE_ADMIN` is what `hasRole("ADMIN")` on `/api/admin/**` checks.
+  ```java
+  return (user.isAdmin() ? videos.findById(id) : videos.findByIdAndOwnerId(id, user.id()))
+          .orElseThrow(() -> new NotFoundException("Video " + id + " was not found."));
+  ```
+  - The owner is part of the query itself, so there is no way to forget the check after loading.
+- **New terms:**
+  - *JWT (JSON Web Token):* a small signed note "user 2, valid until 16:22". Anyone can read it,
+    only the server can sign it, so a changed note fails the check.
+  - *HttpOnly cookie:* a cookie page scripts cannot read, so an injected script cannot steal it.
+  - *SameSite=Lax:* the browser does not send the cookie with other sites' background requests.
+  - *CSRF (cross-site request forgery):* another site making your browser send a request to ours
+    with your cookies. Blocked by the token: other sites can make the browser send it, but cannot read it.
+  - *BCrypt:* a deliberately slow password hash with a built-in random salt.
+  - *Stateless:* the server keeps no session; everything it needs is in the signed token.
+  - *401 vs 403:* 401 "who are you?" (log in); 403 "I know who you are, but no".
+- **What the real run and tests found:**
+  - `csrf.spa()` alone did not write the `XSRF-TOKEN` cookie (a test caught it), so the
+    documented `CsrfCookieFilter` was added.
+  - spring-security-test's `csrf()` sends the masked token, which `spa()` refuses in a header;
+    the tests now send the token exactly like a browser script (cookie + same value in the header).
+  - Breaking the code on purpose: without the owner check 3 tests fail; with CSRF off 2 fail.
+- **Why this way, and what else was possible:** a JWT in an HttpOnly cookie needs no session
+  storage and works for `<video>` and `<img>`, which cannot send an `Authorization` header. The
+  common alternative is a normal server session (`JSESSIONID`): simpler, and logout really ends
+  it, but the server must keep session state. A JWT in `localStorage` with an `Authorization`
+  header was rejected: any injected script could read it, and `<video>` could not send it.
+- **Interview questions and answers:**
+  - *Why keep CSRF protection if you use JWTs?* Because the JWT is in a cookie, and the browser
+    sends cookies automatically, also with requests another site triggers. CSRF only goes away
+    when the token is sent by hand in a header.
+  - *How do you stop one user from seeing another's video?* The owner is part of every query
+    (`findByIdAndOwnerId`); someone else's video answers 404, like one that does not exist.
+
+---

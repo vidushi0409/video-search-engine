@@ -3,3 +3,7 @@
 spring:
   datasource:
     url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/videosearch_test}
+app:
+  jwt:
+    # A new random secret every time the tests start: no secret is stored in the repository.
+    secret: ${random.uuid}${random.uuid}
