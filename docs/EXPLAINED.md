@@ -448,3 +448,77 @@ on, and use it to revise.
 
 ---
 
+
+### Step 2.2: Database schema, entities, repositories
+
+- **What it adds:** the database itself. `V1__init.sql` creates the 5 tables (users, videos,
+  processing_jobs, frames, search_history) and the HNSW index; Flyway runs it when the app
+  starts. Java classes (entities) for 4 of the tables, repositories to load and save them, and
+  a hand-written JDBC `FrameRepository` for the frames: batch insert, "redo this chunk"
+  delete, and the similarity search with its filters. The database was set up just before
+  this step: PostgreSQL 16.15 + pgvector 0.8.6 from conda-forge, started with `tools\db.ps1`.
+- **Why the project needs it:** everything after this stores or reads data: uploads create a
+  video and a job (2.3), processing stores frames chunk by chunk (2.3-2.4), search reads
+  frames (3.1), login reads users (3.3).
+- **How it works, with an example:** the AI service returns 8 frames for chunk 0-60 s of
+  video 7. `FrameRepository.deleteRange(7, 0, 60)` removes any frames from an earlier try,
+  then `insertAll(7, frames)` stores the 8 in one round trip. Later, "red car" becomes a
+  768-number vector; `search(vector, filter, 200)` asks PostgreSQL for the closest frames
+  *of this user's videos only*, best first, with `score = 1 - cosine distance`.
+  Real runs: the first start against the real `videosearch` database printed
+  `Migrating schema "public" to version "1 - init"` and `Successfully applied 1 migration`;
+  `\dt` then listed the 5 tables. `mvnw test`: 35 tests, all passing, against a separate
+  `videosearch_test` database (each test is rolled back, so it stays empty).
+- **Main files:**
+  - `backend/src/main/resources/db/migration/V1__init.sql`: the schema from DESIGN.md 9.1.
+  - `entity/User`, `Video`, `ProcessingJob`, `SearchHistory` + enums `Role`, `JobStatus`,
+    `QueryType`: one Java class per table row.
+  - `repository/UserRepository` etc.: interfaces; Spring Data writes the SQL from the method
+    name, e.g. `findByIdAndOwnerId`.
+  - `repository/FrameRepository.java`: the frames table in plain SQL.
+  - `dto/NewFrame`, `FrameMatch`, `FrameSearchFilter`: data going in and out of it.
+    `NewFrame` refuses an embedding that does not have exactly 768 numbers.
+  - Tests: `BackendApplicationTests` (schema), `JpaRepositoriesTest`, `FrameRepositoryTest`,
+    `NewFrameTest`; `DatabaseTest` marks the tests that use the test database.
+  - `evaluation/iterative_scan_check.sql` and its output in `evaluation/results/`.
+- **The most important code:**
+  ```java
+  @Transactional(readOnly = true)
+  public List<FrameMatch> search(float[] query, FrameSearchFilter filter, int limit) {
+      jdbc.execute("SET LOCAL hnsw.ef_search = 200");
+      jdbc.execute("SET LOCAL hnsw.iterative_scan = strict_order");
+      ... "WHERE v.owner_id = :userId" ... "ORDER BY f.embedding <=> CAST(:query AS vector) LIMIT :limit"
+  ```
+  - `@Transactional`: the two `SET LOCAL` lines and the query run on the same connection in
+    one transaction; `SET LOCAL` is forgotten when the transaction ends.
+  - `ef_search = 200`: the index looks at 200 candidates instead of 40.
+  - `iterative_scan = strict_order`: if the owner filter throws candidates away, keep
+    searching the index. Measured: with 5,000 frames of one user and 5 of another, the
+    second user got **0** results without it and **4 of 5** with it.
+  - `:userId`, `:query`: values are passed as parameters, never pasted into the SQL text, so
+    a search can never change the SQL (no SQL injection).
+- **New terms:**
+  - *Flyway migration:* a numbered SQL file (`V1__...`) run once and recorded in
+    `flyway_schema_history`; changes later go in `V2__...`, never by editing V1.
+  - *Entity / JPA / Hibernate:* a Java class mapped to a table; Hibernate writes the SQL.
+    `ddl-auto: validate` makes Hibernate check, at start-up, that the classes match the tables.
+  - *Repository:* the class that talks to the database for one kind of data.
+  - *JDBC:* Java's plain way of sending SQL. `batchUpdate` sends many inserts at once.
+  - *HNSW index:* a graph of "neighbour" vectors that finds close vectors without comparing
+    against every row. Approximate: very fast, usually but not always finds every match.
+  - *Query planner:* PostgreSQL's part that picks *how* to run a query. On a small table it
+    may read every row instead of using the index (exact and still fast).
+  - *Transaction rollback:* undoing everything a transaction did; tests use it to stay clean.
+- **Why this way, and what else was possible:** JPA for the simple tables (little code), JDBC
+  for frames, which are never edited and carry 768 numbers each: JPA would load and track
+  them for nothing, and pgvector's operators are plain SQL anyway. The alternative, a JPA
+  entity for frames with a custom vector type, was not chosen. Tests use a real PostgreSQL
+  test database, not an in-memory one like H2, because H2 has no pgvector.
+- **Interview questions and answers:**
+  - *Why can't a user see someone else's frames?* The search SQL always has
+    `WHERE v.owner_id = :userId`, filled from the logged-in user, never from the request. A test
+    checks it.
+  - *What happens if the same chunk is processed twice?* Its old frames are deleted first
+    (`start_sec` in [start, end)), and a UNIQUE (video_id, start_sec) rule stops duplicates.
+
+---

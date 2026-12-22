@@ -1,0 +1,41 @@
+iterative_scan check, run 2026-12-22 18:20 on PostgreSQL 16.15 + pgvector 0.8.6 (videosearch_test)
+Script: evaluation/iterative_scan_check.sql. Each EXECUTE prints the ids of Asha's frames it found (she has 5).
+ setseed 
+---------
+ 
+
+== 1. Plan the planner picks for the generic query (any user) ==
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Limit
+   ->  Nested Loop
+         Join Filter: (f.video_id = v.id)
+         ->  Index Scan using idx_frames_embedding on frames f
+               Order By: (embedding <=> $1)
+         ->  Materialize
+               ->  Seq Scan on videos v
+                     Filter: (owner_id = $2)
+
+== 2. When the index IS used, how many of Asha's 5 frames come back? ==
+ Limit
+   ->  Nested Loop
+         Join Filter: (f.video_id = v.id)
+         ->  Index Scan using idx_frames_embedding on frames f
+               Order By: (embedding <=> $1)
+         ->  Materialize
+               ->  Seq Scan on videos v
+                     Filter: (owner_id = $2)
+
+-- iterative_scan = off: rows returned for Asha
+
+-- iterative_scan = strict_order: rows returned for Asha
+ 24150
+ 24147
+ 24148
+ 24149
+
+ users_after | frames_after 
+-------------+--------------
+           0 |            0
+(1 row)
+

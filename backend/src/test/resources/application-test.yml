@@ -1,0 +1,5 @@
+# Used by tests marked @DatabaseTest (profile "test"): a separate, empty database, so
+# tests never touch the data in "videosearch". Same server and password (backend/.env).
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/videosearch_test}

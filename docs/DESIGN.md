@@ -487,7 +487,7 @@ CREATE TABLE search_history (
 ```sql
 SET LOCAL hnsw.ef_search = 200;               -- default is only 40
 
-SELECT f.id, f.video_id, v.title, f.start_sec, f.end_sec,
+SELECT f.id, f.video_id, v.title, f.start_sec, f.end_sec, f.thumbnail_path,
        1 - (f.embedding <=> CAST(:query AS vector)) AS score
 FROM frames f
 JOIN videos v ON v.id = f.video_id
@@ -502,7 +502,9 @@ LIMIT 200;
 
 - Build the optional lines in Java, but never paste user text into the SQL. Pass every value as a parameter, using `NamedParameterJdbcTemplate`.
 
-- Filters are applied *after* the index finds candidates. pgvector 1.0 keeps scanning until it has enough rows. On versions 0.8 to 0.9, first turn this on with `SET LOCAL hnsw.iterative_scan = strict_order;` **This build uses pgvector 0.8.6, so this line is required** (in the same transaction as `ef_search`).
+- Filters are applied *after* the index finds candidates. pgvector 1.0 keeps scanning until it has enough rows. On versions 0.8 to 0.9, first turn this on with `SET LOCAL hnsw.iterative_scan = strict_order;` **This build uses pgvector 0.8.6, so this line is required** (in the same transaction as `ef_search`). Measured (`evaluation/results/iterative_scan_check.txt`): 5,000 frames of one user and 5 of another, index path: the second user got 0 frames without it, 4 of 5 with it.
+
+- On small tables the planner may skip the index and read every row (exact, still fast). The index is used for prepared statements (as JDBC sends repeated searches) and large tables, so tests force the index path to check the filter.
 
 - Use JDBC, not JPA, for `frames`, and insert each chunk with `batchUpdate`.
 

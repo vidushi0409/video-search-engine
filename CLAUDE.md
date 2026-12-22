@@ -112,7 +112,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 
 **Week 2: Spring Boot core**
 - [x] 2.1 Create the project
-- [ ] 2.2 Database schema, entities, repositories
+- [x] 2.2 Database schema, entities, repositories
 - [ ] 2.3 Upload and chunked background processing (one test user until 3.3)
 - [ ] 2.4 Progress, retry and restart recovery
 
@@ -179,3 +179,9 @@ Add one dated line for each design change and each measured result.
   only, scram-sha-256 password in `backend/.env`. Search must `SET LOCAL hnsw.iterative_scan =
   strict_order`. Checked: HNSW index used on 2,000 x 768 test vectors; Spring Boot connects and
   Flyway runs (6 backend tests pass). DESIGN.md 4.1, 4.3, 9.2 and 10.1 updated.
+- 2026-12-22: Schema V1 applied by Flyway to `videosearch` on first start (5 tables + HNSW
+  index; app started in 16 s). Tests use a separate `videosearch_test` database (profile
+  `test`, `@DatabaseTest`, each test rolled back): 35 backend tests pass. Measured
+  (`evaluation/results/iterative_scan_check.txt`): filtered search on the index path finds 0 of
+  5 frames without `iterative_scan`, 4 of 5 with it; the Java test fails (2 found) if the
+  setting is removed. Search result also returns `thumbnail_path`. Job end state is COMPLETED.
