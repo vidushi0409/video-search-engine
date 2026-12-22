@@ -98,7 +98,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 - [x] 1.2 Synthetic sample video with known scene times
 - [x] 1.3 Reading chunks and skipping frames (`video.py`, `frames.py`)
 - [x] 1.4 SigLIP 2 and a first command-line search
-- [ ] 1.5 The five FastAPI endpoints
+- [x] 1.5 The five FastAPI endpoints
 - [ ] 1.6 Tests and benchmark (compare B/16 with B/32, then choose one)
 
 **Week 2: Spring Boot core**
@@ -145,3 +145,8 @@ Add one dated line for each design change and each measured result.
 - 2026-12-22: First search on the sample video (B/16, CPU): all 5 queries have both top
   results right; right scores 0.13-0.18, best wrong 0.054-0.095. Absent queries score at most
   0.057. Load 20-30 s, 0.42-0.46 s per frame. Output in `evaluation/results/demo_search_*.txt`.
+- 2026-12-22: FastAPI service works (5 endpoints, 127.0.0.1:8000, ready in 26 s). Real calls on
+  the sample: process-chunk 0-60 s 4.1 s (8 frames), embed-text 0.22 s, embed-image 0.36 s.
+  `/prepare-video` also returns `converted` (true/false). Thumbnails are
+  `thumbnails/<video_id>/<whole seconds, 6 digits>.jpg`, unique because frames are 1 s apart.
+  Limits: chunk at most 120 s, query at most 500 characters, photo at most 10 MB.

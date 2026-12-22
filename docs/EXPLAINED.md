@@ -265,3 +265,72 @@ on, and use it to revise.
 
 ---
 
+### Step 1.5: The five FastAPI endpoints
+
+- **What it adds:** the AI code becomes a small web service on `127.0.0.1:8000` with five
+  endpoints, so the Java backend can use it: `GET /health`, `POST /prepare-video`,
+  `POST /process-chunk`, `POST /embed-text`, `POST /embed-image`. Interactive docs at
+  `http://127.0.0.1:8000/docs`.
+- **Why the project needs it:** Java owns users, jobs and the database but cannot run the AI
+  model. Over these five endpoints it asks Python to do exactly the AI and video work, and
+  nothing else.
+- **How it works, with an example (real run):** Java sends
+  `POST /process-chunk {"video_id": 12, "video_path": "videos/12/playable.mp4", "start_sec": 0, "end_sec": 60}`.
+  1. Pydantic checks the request: `end_sec` after `start_sec`, at most 120 s, `video_id` at
+     least 1. Otherwise the answer is 422 with the reason.
+  2. `resolve_in_storage` turns the path into a real file inside `storage/`, or answers 400.
+  3. `read_chunk` + `select_frames` + `embed_images`, as in steps 1.3 and 1.4.
+  4. Each kept frame gets a 320 px thumbnail, `thumbnails/12/000015.jpg` for the frame at 15 s.
+  5. The answer lists every kept frame with its times, thumbnail path and 768 numbers.
+
+  On the sample video, chunk 0-60 s took 4.1 s and returned 8 frames. `/embed-text` took
+  0.22 s, `/embed-image` 0.36 s, `/prepare-video` 0.13 s. The red-circle thumbnail and the
+  text "a red circle" have similarity 0.168, close to the 0.170 from step 1.4 (the
+  thumbnail is smaller and re-compressed).
+
+  | Request | Answer |
+  |---|---|
+  | path `../../Windows/win.ini` | 400 `Path leads outside storage/` |
+  | path `videos/42/original.mp4` (no such file) | 404 `File not found` |
+  | `start_sec` 60, `end_sec` 30 | 422 `end_sec must be after start_sec` |
+  | a file that is not an image, to `/embed-image` | 400 `File is not a readable image` |
+
+- **Main files:**
+  - `app/main.py`: the FastAPI app and the five endpoints; loads the model at start-up.
+  - `app/schemas.py`: the shape of every request and response (Pydantic models).
+  - `app/paths.py`: `resolve_in_storage`, the path safety check.
+  - `tests/test_api.py`, `tests/test_paths.py`: 34 new tests (87 in total).
+- **The most important code:**
+  ```python
+  full = (storage / relative).resolve()
+  if not full.is_relative_to(storage):
+      raise UnsafePathError(f"Path leads outside storage/: {relative}")
+  ```
+  - `storage / relative`: joins `storage/` and the path Java sent.
+  - `.resolve()`: works out where that really points: `..` parts are removed and links are
+    followed. `storage/videos/../../secret.txt` becomes `.../secret.txt`, outside storage.
+  - `is_relative_to(storage)`: the final check on the *real* location. Checking the text
+    for `..` instead would miss tricks like links or `videos/..\..\x` on Windows.
+  - Absolute paths (`/etc/passwd`, `C:\...`, `\\server\share`) are refused even earlier.
+- **New terms:**
+  - *Endpoint:* one URL plus method (`POST /embed-text`) that a program can call.
+  - *FastAPI / uvicorn:* FastAPI defines the endpoints; uvicorn is the web server that runs them.
+  - *Pydantic model:* a class that describes the expected data and checks it automatically.
+  - *Status codes:* 200 OK, 400 bad request, 404 not found, 413 too large, 422 data invalid.
+  - *Path traversal:* an attack that uses `..` to reach files outside the allowed folder.
+  - *Idempotent:* doing it twice gives the same result; repeating a chunk is safe.
+  - *Lifespan:* code that runs once when the service starts (here: loading the model).
+- **Why this way, and what else was possible:** the service listens only on `127.0.0.1`, so
+  nothing outside this computer can call it, and it receives paths instead of video bytes,
+  because both programs share `storage/`. The alternative, uploading each chunk's video to
+  Python over HTTP, would copy gigabytes for nothing. The model is loaded in the lifespan, so
+  the 26-second start-up happens once and no request waits for it.
+- **Interview questions and answers:**
+  - *How do you stop a request from reading files outside storage?* Resolve the path to its
+    real location and check it is still inside `storage/`; refuse absolute paths. Tested with
+    `..`, drive letters, network paths and empty paths.
+  - *Why 422 and not 500 for bad times?* The caller sent invalid data, which is their error,
+    and the message says exactly what is wrong. 500 would mean our own code failed.
+
+---
+

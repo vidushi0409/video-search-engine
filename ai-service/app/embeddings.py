@@ -72,6 +72,11 @@ _embedder: Embedder | None = None
 _lock = threading.Lock()
 
 
+def is_loaded() -> bool:
+    """True once the shared model is in memory."""
+    return _embedder is not None
+
+
 def get_embedder() -> Embedder:
     """The one shared Embedder for MODEL_NAME, created on first use."""
     global _embedder
