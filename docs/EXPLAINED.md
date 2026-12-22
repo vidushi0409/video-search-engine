@@ -715,3 +715,61 @@ on, and use it to revise.
     all 10 places; clips show each moment once, with a start and an end to play.
 
 ---
+
+### Step 3.2: Search by photo
+
+- **What it adds:** `POST /api/search/image`: upload a photo (multipart field `file`, at most
+  10 MB) and get clips that look like it, with the same filters as text search (`videoIds`, `tag`,
+  `fromDate`, `toDate`, `topK` as form fields). The history records it as IMAGE with the file name.
+- **Why the project needs it:** some things are easier to show than to describe, e.g. a photo of
+  a particular car or logo (FR-10).
+- **How it works, with an example (real run on the sample video):**
+  1. A new drawing of a red circle on white (never in the video) is uploaded as `query.jpg`.
+  2. Java checks it is not empty and at most 10 MB, then the model check runs.
+  3. `AiServiceClient.embedImage` sends the bytes to Python's `/embed-image` (multipart, field
+     `file`) and gets 768 numbers back.
+  4. From here it is exactly the text search: 200 closest frames, clips, history.
+  5. Answer: clip **15-30 s**, score 0.7974, the red circle scene.
+  - `evaluation/api_image_search_check.py` (output in
+    `evaluation/results/api_image_search_sample_video.txt`): new drawings 5 of 5 right; changed
+    video frames (cropped, 25% brighter, turned 3 degrees, JPEG quality 60) 4 of 5.
+- **Main files:**
+  - `service/SearchService.java`: `searchImage`, and one shared private `search(...)` that both
+    searches use; only the embedding and the minimum score differ.
+  - `service/AiServiceClient.java`: `embedImage` (multipart), Python's 400 becomes our 400.
+  - `controller/SearchController.java`: `POST /api/search/image`.
+  - Tests: 3 new photo tests in `SearchApiTest`, `PhotoNameTest`; the fake AI service has
+    `/embed-image` and, like Python, answers 422 "Field required" without the `file` field.
+- **The most important code:**
+  ```java
+  return search(userId, QueryType.IMAGE, photoName(photo.getOriginalFilename()),
+          () -> ai.embedImage(bytes), settings.minImageScore(), filters);
+  ```
+  - A `Supplier<float[]>` passes "how to get the embedding" into the shared search, so the
+    model check, timing, clips and history are written once.
+  - `minImageScore`, not `minTextScore`: photo scores are on another scale (below).
+  - In `embedImage`, a 400 from Python (not a picture) becomes a `BadRequestException`: the user
+    sent a wrong file, which is not an AI-service outage (503).
+- **What the real run showed:**
+  - Photo scores are 0.64-0.90, text scores 0.05-0.18: picture-to-picture is much more similar
+    than text-to-picture. One shared minimum score could not work for both.
+  - Random noise scores 0.69, higher than a yellow star (0.65), and right answers only reach
+    0.80-0.90: a minimum score alone will separate "absent" photos poorly. Tuned in step 4.2.
+  - The miss: a changed frame of the small figure matched the empty room. The figure is a few
+    pixels; a photo is compared as a whole picture, so the background decides.
+  - The first photo search took 4.6 s (the image path's first use); afterwards 449-687 ms.
+- **New terms:**
+  - *Multipart/form-data:* the format a browser uses to send a file together with form fields.
+  - *Supplier:* a Java function with no input that returns a value; here "get the embedding".
+  - *Image-to-image similarity:* comparing two pictures' embeddings; scores run much higher than
+    text-to-image.
+- **Why this way, and what else was possible:** the photo goes through Java to Python, so the
+  browser talks to one server and all checks and ownership rules stay in Java. The alternative,
+  letting the browser call Python's `/embed-image` directly and send the numbers to Java, would
+  expose the AI service and let a client send any vector it likes.
+- **Interview questions and answers:**
+  - *How can the same index answer text and photo searches?* SigLIP 2 puts pictures and text in
+    one 768-number space, so a photo's embedding is compared with frame embeddings the same way.
+  - *Why a separate minimum score for photos?* Measured: photos score 0.64-0.90, text 0.05-0.18.
+
+---

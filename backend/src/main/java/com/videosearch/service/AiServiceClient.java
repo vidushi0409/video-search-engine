@@ -7,6 +7,8 @@ import com.videosearch.dto.Embedding;
 import com.videosearch.dto.NewFrame;
 import com.videosearch.dto.PreparedVideo;
 import com.videosearch.exception.AiServiceException;
+import com.videosearch.exception.BadRequestException;
+import com.videosearch.exception.PayloadTooLargeException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
@@ -15,9 +17,13 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -39,6 +45,9 @@ public class AiServiceClient {
     static final Duration CHUNK_TIMEOUT = Duration.ofMinutes(10);
     /** Converting a long phone video to MP4 on a CPU can take many minutes. */
     static final Duration PREPARE_TIMEOUT = Duration.ofMinutes(60);
+
+    /** The largest photo the AI service accepts (MAX_IMAGE_BYTES in ai-service/app/main.py). */
+    public static final long MAX_PHOTO_BYTES = 10L * 1024 * 1024;
 
     private static final Pattern DETAIL = Pattern.compile("\"detail\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
     /** FastAPI validation errors are a list of {"loc": [...], "msg": "..."}. */
@@ -86,6 +95,43 @@ public class AiServiceClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("text", text))
                 .retrieve().body(Embedding.class));
+        return checked(result);
+    }
+
+    /**
+     * The embedding of a photo, sent as the multipart field "file" like a browser upload. A file
+     * Python cannot open as a picture is the user's mistake, so it becomes a 400 answer, not a
+     * 503 "AI service problem". The user's file name is not sent: Python does not need it.
+     */
+    public float[] embedImage(byte[] photo) {
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("file", new ByteArrayResource(photo) {
+            @Override
+            public String getFilename() {
+                return "photo";      // without a file name the part would not be sent as a file
+            }
+        });
+        Embedding result = call("embed-image", () -> {
+            try {
+                return quick.post().uri("/embed-image")
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(form)
+                        .retrieve().body(Embedding.class);
+            } catch (HttpClientErrorException e) {
+                if (e.getStatusCode().value() == 400) {
+                    throw new BadRequestException("This file is not a picture that can be read. "
+                            + "Use a JPG, PNG or WebP photo.");
+                }
+                if (e.getStatusCode().value() == 413) {
+                    throw new PayloadTooLargeException("A photo can be at most 10 MB.");
+                }
+                throw e;         // anything else is an AI-service problem (503)
+            }
+        });
+        return checked(result);
+    }
+
+    private static float[] checked(Embedding result) {
         if (result.embedding() == null || result.embedding().length != NewFrame.EMBEDDING_DIMENSIONS) {
             throw new AiServiceException("The AI service returned an embedding of "
                     + (result.embedding() == null ? 0 : result.embedding().length)

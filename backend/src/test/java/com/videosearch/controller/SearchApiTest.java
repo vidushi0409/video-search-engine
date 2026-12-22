@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -17,11 +18,13 @@ import com.videosearch.entity.Video;
 import com.videosearch.repository.FrameRepository;
 import com.videosearch.repository.UserRepository;
 import com.videosearch.repository.VideoRepository;
+import com.videosearch.service.AiServiceClient;
 import com.videosearch.service.TestUserProvider;
 import com.videosearch.support.DatabaseCleaner;
 import com.videosearch.support.FakeAiService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -38,18 +41,21 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /**
  * Text search through the real web layer and database, with the fake AI service: the query
  * "axis 60" matches frames whose embedding points along axis 60 with score 1, all others 0.
- * The minimum score is 0.5 here, so only exact matches count.
+ * A photo works the same way through the fake /embed-image. The minimum scores are 0.5
+ * here, so only exact matches count.
  */
-@SpringBootTest(properties = "app.search.min-text-score=0.5")
+@SpringBootTest(properties = {"app.search.min-text-score=0.5", "app.search.min-image-score=0.5"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class SearchApiTest {
@@ -209,6 +215,71 @@ class SearchApiTest {
                 .andExpect(header().string("Cache-Control", containsString("private")))
                 .andExpect(content().bytes(new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2, 3}));
         mvc.perform(get("/api/frames/" + bens + "/thumbnail")).andExpect(status().isNotFound());
+    }
+
+    private ResultActions photoSearch(byte[] photo, String fileName, String... params) throws Exception {
+        MockMultipartHttpServletRequestBuilder request = multipart("/api/search/image");
+        if (photo != null) {
+            request.file(new MockMultipartFile("file", fileName, "image/jpeg", photo));
+        }
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mvc.perform(request);
+    }
+
+    private static byte[] photo(String content) {
+        return content.getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    @Test
+    void aPhotoFindsTheMatchingMomentInEachOfMyVideos() throws Exception {
+        photoSearch(photo("axis 60"), "C:\\photos\\street.jpg")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.noGoodMatch").value(false))
+                .andExpect(jsonPath("$.clips.length()").value(2))           // not Ben's video
+                .andExpect(jsonPath("$.clips[0].startSec").value(60.0))
+                .andExpect(jsonPath("$.clips[0].score").value(closeTo(1.0, 1e-4)))
+                .andExpect(jsonPath("$.clips[*].videoTitle").value(org.hamcrest.Matchers.containsInAnyOrder("Street", "Garden")));
+
+        mvc.perform(get("/api/search/history"))
+                .andExpect(jsonPath("$[0].queryType").value("IMAGE"))
+                .andExpect(jsonPath("$[0].queryText").value("street.jpg"))   // the name, not the path
+                .andExpect(jsonPath("$[0].resultCount").value(2));
+    }
+
+    @Test
+    void aPhotoSearchUsesTheSameFilters() throws Exception {
+        photoSearch(photo("axis 60"), "a.jpg", "videoIds", garden.getId().toString())
+                .andExpect(jsonPath("$.clips[*].videoId").value(org.hamcrest.Matchers.contains(garden.getId().intValue())));
+        photoSearch(photo("axis 60"), "a.jpg", "tag", "car")
+                .andExpect(jsonPath("$.clips[*].videoId").value(org.hamcrest.Matchers.contains(cars.getId().intValue())));
+        photoSearch(photo("axis 60"), "a.jpg", "fromDate", "2026-03-05")
+                .andExpect(jsonPath("$.clips[*].videoId").value(org.hamcrest.Matchers.contains(garden.getId().intValue())));
+        photoSearch(photo("axis 60"), "a.jpg", "toDate", "2026-03-01")
+                .andExpect(jsonPath("$.clips[*].videoId").value(org.hamcrest.Matchers.contains(cars.getId().intValue())));
+        photoSearch(photo("axis 60"), "a.jpg", "topK", "1")
+                .andExpect(jsonPath("$.clips.length()").value(1));
+        photoSearch(photo("axis 5"), "a.jpg")
+                .andExpect(jsonPath("$.noGoodMatch").value(true));
+    }
+
+    @Test
+    void badPhotosAreRefusedWithAReason() throws Exception {
+        photoSearch(new byte[0], "empty.jpg").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Choose a photo to search with."));
+        photoSearch(null, null).andExpect(status().isBadRequest());                     // no file at all
+        photoSearch(new byte[(int) AiServiceClient.MAX_PHOTO_BYTES + 1], "huge.jpg")
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.detail").value("A photo can be at most 10 MB."));
+        photoSearch(photo("not a picture"), "notes.txt").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("not a picture that can be read")));
+        photoSearch(photo("axis 60"), "a.jpg", "topK", "51").andExpect(status().isBadRequest());
+        photoSearch(photo("axis 60"), "a.jpg", "fromDate", "5 March").andExpect(status().isBadRequest());
+        photoSearch(photo("crash"), "a.jpg").andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail", containsString("model crashed")));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM search_history", Long.class)).isZero();
     }
 
     private static Path tempDir() {

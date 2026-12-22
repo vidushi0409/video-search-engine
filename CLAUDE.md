@@ -118,7 +118,7 @@ Step details and "Done when" checks are in DESIGN.md section 11.
 
 **Week 3: Search, login and pages**
 - [x] 3.1 Text search, filters, clips and history
-- [ ] 3.2 Search by photo
+- [x] 3.2 Search by photo
 - [ ] 3.3 Login, CSRF, roles and ownership checks
 - [ ] 3.4 Web pages and video player
 
@@ -214,3 +214,11 @@ Add one dated line for each design change and each measured result.
   figure): tune `clip-margin` in step 4.2. Absent queries best 0.047-0.057 (min-text-score still
   0.0, so no "No good match" yet). Latency 228-250 ms warm (first search 753 ms). ClipBuilder
   gives exactly the Python reference's clips on fixed data. 94 backend tests pass.
+- 2026-12-22: Photo search works end to end (`evaluation/api_image_search_check.py`, output in
+  `evaluation/results/api_image_search_sample_video.txt`): new drawings top clip right 5 of 5,
+  changed video frames (cropped, brighter, turned, JPEG 60) 4 of 5; the miss is the small figure
+  (a few pixels; the whole empty room dominates). Photo scores 0.64-0.90 vs text 0.05-0.18, so
+  `min-image-score` stays separate. Random noise scores 0.69, above a yellow star (0.65): tune in
+  step 4.2. Latency 449-687 ms warm (first photo 4.6 s). Wrong field name breaks 3 tests (checked).
+  98 backend tests pass. The VS Code Java extension also writes `backend/target/`: run
+  `mvnw clean test` if Maven reports odd missing classes.

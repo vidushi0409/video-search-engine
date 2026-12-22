@@ -44,6 +44,7 @@ public class FakeAiService implements AutoCloseable {
         server.createContext("/prepare-video", this::prepare);
         server.createContext("/process-chunk", this::chunk);
         server.createContext("/embed-text", this::embedText);
+        server.createContext("/embed-image", this::embedImage);
         server.start();
         reset();
     }
@@ -111,6 +112,31 @@ public class FakeAiService implements AutoCloseable {
             return;
         }
         Matcher m = Pattern.compile("axis (\\d+)").matcher(text);
+        int axis = m.find() ? Integer.parseInt(m.group(1)) % 768 : 0;
+        send(ex, 200, "{\"embedding\":" + axis(axis) + ",\"dim\":768}");
+    }
+
+    /**
+     * Like Python: the photo must come as the multipart field "file" (else 422 "Field
+     * required"), and a file that is not a picture gives 400. The photo's bytes decide the
+     * answer the same way as embed-text: "axis 60" points along axis 60, "crash" gives a 500,
+     * and "not a picture" gives the 400.
+     */
+    private void embedImage(HttpExchange ex) throws IOException {
+        String body = new String(read(ex).getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+        if (!body.contains("name=\"file\"; filename=")) {
+            send(ex, 422, "{\"detail\":[{\"loc\":[\"body\",\"file\"],\"msg\":\"Field required\"}]}");
+            return;
+        }
+        if (body.contains("not a picture")) {
+            send(ex, 400, "{\"detail\":\"File is not a readable image\"}");
+            return;
+        }
+        if (body.contains("crash")) {
+            send(ex, 500, "{\"detail\":\"model crashed\"}");
+            return;
+        }
+        Matcher m = Pattern.compile("axis (\\d+)").matcher(body);
         int axis = m.find() ? Integer.parseInt(m.group(1)) % 768 : 0;
         send(ex, 200, "{\"embedding\":" + axis(axis) + ",\"dim\":768}");
     }

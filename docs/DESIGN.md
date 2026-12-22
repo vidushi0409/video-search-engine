@@ -690,6 +690,10 @@ def build_clips(hits, k, margin=0.03, gap=3.0, max_len=30.0, min_score=0.0):
                    "startSec": 872.0, "endSec": 879.0, "score": 0.31,
                    "thumbnailUrl": "/api/frames/5120/thumbnail" }, ... ] }
 
+    POST /api/search/image    (multipart/form-data)
+    file=<the photo, at most 10 MB>  videoIds=12  videoIds=15  tag=...  fromDate=2026-12-01  topK=10
+    200 OK    same answer as /api/search
+
 ### 10.7 Web pages (Thymeleaf + Bootstrap)
 
 - **Login / Register.**
@@ -783,6 +787,16 @@ Job endpoints, retry from the failed chunk, and `JobRecovery`. **Done when:**
 #### Step 3.2: Search by photo
 
 Send the photo to `/embed-image`, then use the same search with `min-image-score`.
+
+**Built.** `POST /api/search/image`: multipart, the photo in `file`, the same optional filters as form
+fields. Java refuses an empty photo (400) and one over 10 MB (413) before calling Python; a file Python
+cannot open as a picture is answered 400 (the user's mistake), other AI-service problems 503. The photo is
+not stored; the history keeps its file name (path removed, at most 200 characters). Measured on the sample
+video (`evaluation/results/api_image_search_sample_video.txt`): photo scores are 0.64-0.90, against
+0.05-0.18 for text, so the two minimum scores really must be separate. New drawings: top clip right 5 of 5;
+changed video frames: 4 of 5. The miss is the small figure: a few pixels in an empty room, and a photo is
+compared as a whole picture, so it matches the empty room. Random noise scores 0.69, above a yellow star
+(0.65), so `min-image-score` alone cannot separate "absent" well; tune it in step 4.2.
 
 #### Step 3.3: Login and security
 

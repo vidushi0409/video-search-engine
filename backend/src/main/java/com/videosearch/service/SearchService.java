@@ -10,14 +10,19 @@ import com.videosearch.dto.SearchResponse;
 import com.videosearch.entity.QueryType;
 import com.videosearch.entity.SearchHistory;
 import com.videosearch.exception.BadRequestException;
+import com.videosearch.exception.PayloadTooLargeException;
 import com.videosearch.repository.FrameRepository;
 import com.videosearch.repository.SearchHistoryRepository;
 import com.videosearch.repository.UserRepository;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * A search from start to finish (DESIGN.md 2.3, 10.2): query embedding from the AI service,
@@ -29,6 +34,8 @@ public class SearchService {
     public static final int MAX_QUERY_CHARS = 500;      // the AI service's limit
     public static final int DEFAULT_TOP_K = 10;
     public static final int MAX_TOP_K = 50;
+    /** How much of a photo's file name is kept in the history. */
+    static final int MAX_PHOTO_NAME_CHARS = 200;
 
     private final AiServiceClient ai;
     private final ModelGuard modelGuard;
@@ -56,20 +63,63 @@ public class SearchService {
         if (query.length() > MAX_QUERY_CHARS) {
             throw new BadRequestException("A query can be at most " + MAX_QUERY_CHARS + " characters.");
         }
+        return search(userId, QueryType.TEXT, query, () -> ai.embedText(query), settings.minTextScore(), request);
+    }
+
+    /**
+     * Search with a photo: the same search, with the photo's embedding and min-image-score
+     * (a photo is compared picture to picture, so its scores are on another scale than text).
+     * The photo itself is not stored; the history keeps its file name.
+     */
+    public SearchResponse searchImage(long userId, MultipartFile photo, SearchRequest filters) {
+        if (photo == null || photo.isEmpty()) {
+            throw new BadRequestException("Choose a photo to search with.");
+        }
+        if (photo.getSize() > AiServiceClient.MAX_PHOTO_BYTES) {
+            throw new PayloadTooLargeException("A photo can be at most 10 MB.");
+        }
+        byte[] bytes = bytes(photo);
+        return search(userId, QueryType.IMAGE, photoName(photo.getOriginalFilename()),
+                () -> ai.embedImage(bytes), settings.minImageScore(), filters);
+    }
+
+    private SearchResponse search(long userId, QueryType type, String historyText, Supplier<float[]> embed,
+            double minScore, SearchRequest request) {
         int topK = topK(request.topK());
         FrameSearchFilter filter = filter(userId, request);
 
         long started = System.nanoTime();
         modelGuard.check();                         // the query must come from the frames' model
-        float[] embedding = ai.embedText(query);
+        float[] embedding = embed.get();
         List<FrameMatch> hits = frames.search(embedding, filter, FrameRepository.MAX_RESULTS);
         List<ClipBuilder.Clip> clips = ClipBuilder.build(hits, topK, settings.clipMargin(),
-                settings.clipGapSeconds(), settings.clipMaxSeconds(), settings.minTextScore());
+                settings.clipGapSeconds(), settings.clipMaxSeconds(), minScore);
         long latencyMs = (System.nanoTime() - started) / 1_000_000;
 
-        history.save(new SearchHistory(users.getReferenceById(userId), QueryType.TEXT, query,
+        history.save(new SearchHistory(users.getReferenceById(userId), type, historyText,
                 clips.size(), (int) Math.min(Integer.MAX_VALUE, latencyMs)));
         return new SearchResponse(latencyMs, clips.isEmpty(), clips.stream().map(SearchService::toResponse).toList());
+    }
+
+    /** "C:\photos\car.jpg" (some browsers send the full path) gives "car.jpg"; no name gives null. */
+    static String photoName(String original) {
+        if (original == null) {
+            return null;
+        }
+        String name = original.substring(Math.max(original.lastIndexOf('/'), original.lastIndexOf('\\')) + 1)
+                .replaceAll("\\p{Cntrl}", "").strip();
+        if (name.isEmpty()) {
+            return null;
+        }
+        return name.length() > MAX_PHOTO_NAME_CHARS ? name.substring(0, MAX_PHOTO_NAME_CHARS) : name;
+    }
+
+    private static byte[] bytes(MultipartFile photo) {
+        try {
+            return photo.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read the uploaded photo", e);
+        }
     }
 
     @Transactional(readOnly = true)
